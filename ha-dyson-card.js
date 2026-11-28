@@ -63,6 +63,28 @@ class HaDysonCard extends HTMLElement {
           },
         },
         {
+          name: "layout",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                {
+                  value: "auto",
+                  label: t("Automatisch", "Auto", "Automatique"),
+                },
+                {
+                  value: "full",
+                  label: t("Voll", "Full", "Complet"),
+                },
+                {
+                  value: "compact",
+                  label: t("Kompakt", "Compact", "Compact"),
+                },
+              ],
+            },
+          },
+        },
+        {
           name: "airflow_control_side",
           selector: {
             select: {
@@ -139,6 +161,24 @@ class HaDysonCard extends HTMLElement {
           },
         },
         {
+          name: "always_show_filter",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                {
+                  value: "true",
+                  label: t("An", "On", "Activé"),
+                },
+                {
+                  value: "false",
+                  label: t("Aus", "Off", "Désactivé"),
+                },
+              ],
+            },
+          },
+        },
+        {
           name: "sensor_more_button_threshold",
           selector: {
             text: {},
@@ -171,6 +211,10 @@ class HaDysonCard extends HTMLElement {
             return t("Titel", "Title", "Titre");
           case "language":
             return t("Sprache", "Language", "Langue");
+          case "layout":
+            return t("Layout", "Layout", "Disposition");
+          case "always_show_filter":
+            return t("Filter immer anzeigen", "Always show filter", "Toujours afficher le filtre");
           case "airflow_control_side":
             return t(
               "Position von Leistung und Lüftergeschwindigkeit",
@@ -214,6 +258,18 @@ class HaDysonCard extends HTMLElement {
               "Wenn aktiv, werden nicht verfügbare Steuerelemente und Info-Chips komplett ausgeblendet.",
               "When enabled, controls and info chips are fully hidden if unavailable on the selected device.",
               "Si activé, les commandes et les puces d'information indisponibles sur l'appareil sélectionné sont entièrement masquées."
+            );
+          case "layout":
+            return t(
+              "Automatisch nutzt Kompakt, wenn das Richtungsrad ausgeblendet ist, sonst Voll. Kompakt zeigt Sensoren und Steuerung in wenigen Zeilen; das Richtungsrad öffnet sich bei Bedarf.",
+              "Auto uses Compact when the direction wheel is hidden, otherwise Full. Compact fits sensors and controls in a few rows; the direction wheel opens on demand.",
+              "Automatique utilise Compact lorsque la molette est masquée, sinon Complet. Compact regroupe capteurs et commandes en quelques lignes ; la molette s'ouvre à la demande."
+            );
+          case "always_show_filter":
+            return t(
+              "Im Kompakt-Layout erscheint der Filter nur bei niedriger Restlaufzeit (20 % oder weniger). Aktivieren, um ihn immer anzuzeigen.",
+              "In the compact layout the filter only appears when it is low (20% or less). Enable to always show it.",
+              "En disposition compacte, le filtre n'apparaît que lorsqu'il est faible (20 % ou moins). Activez pour toujours l'afficher."
             );
           case "hide_sleep_timer":
             return t(
@@ -307,6 +363,8 @@ class HaDysonCard extends HTMLElement {
       throw new Error("Entity is required");
     }
     const hideUnsupported = config.hide_unsupported === true || String(config.hide_unsupported).toLowerCase() === "true";
+    const alwaysShowFilter = config.always_show_filter === true || String(config.always_show_filter).toLowerCase() === "true";
+    const layout = ["full", "compact"].includes(String(config.layout || "").toLowerCase()) ? String(config.layout).toLowerCase() : "auto";
     const hideSleepTimer = config.hide_sleep_timer === true || String(config.hide_sleep_timer).toLowerCase() === "true";
     const hideEmptySensors = config.hide_empty_sensors === true || String(config.hide_empty_sensors).toLowerCase() === "true";
     const thresholdValue = Number(config.sensor_more_button_threshold);
@@ -324,6 +382,8 @@ class HaDysonCard extends HTMLElement {
     };
     this._config.hide_unsupported = hideUnsupported;
     this._config.hide_sleep_timer = hideSleepTimer;
+    this._config.always_show_filter = alwaysShowFilter;
+    this._config.layout = layout;
     this._config.hide_empty_sensors = hideEmptySensors;
     this._config.sensor_more_button_threshold = sensorMoreButtonThreshold;
     this._derived = null;
@@ -414,6 +474,7 @@ class HaDysonCard extends HTMLElement {
       device,
       temperatureEntity: this._findEntityByRegistryKeys(sameDevice, "sensor", ["temperature"]),
       humidityEntity: this._findEntityByRegistryKeys(sameDevice, "sensor", ["humidity"]),
+      airQualityCategoryEntity: this._findEntityByStableKeys(sameDevice, "sensor", ["aqi_category", "air_quality_category"]),
       airQualityEntity: this._findEntityByRegistryKeys(sameDevice, "sensor", ["air_quality_category", "air_quality", "aqi", "pm25", "pm2_5", "pm10", "no2", "voc"]),
       vocEntity: this._findEntityByRegistryKeys(sameDevice, "sensor", ["voc", "volatile_organic_compounds"]),
       hepaFilterEntity: this._findEntityByRegistryKeys(sameDevice, "sensor", ["hepa_filter_life"], ["hepa_filter_life", "hepa filter life"]),
@@ -1122,6 +1183,8 @@ class HaDysonCard extends HTMLElement {
       hide_unsupported_controls: "Nicht unterstützte Steuerelemente ausblenden",
       hide_empty_sensor_badges: "Leere Sensor-Abzeichen ausblenden",
       direction: "Richtung",
+      direction_heading: "Richtung",
+      timer_short: "Timer",
       delete_confirm: "LÖSCHEN",
       point_fan: "Lüfter wird ausgerichtet",
       apply_angle: "Winkel wird angewendet",
@@ -1151,6 +1214,8 @@ class HaDysonCard extends HTMLElement {
       auto: "Auto",
       night: "Night",
       airflow: "Airflow",
+      direction_heading: "Direction",
+      timer_short: "Timer",
       sleep_timer: "Sleep Timer",
       custom_sleep_timer: "Custom sleep timer",
       hours: "Hours",
@@ -1214,6 +1279,8 @@ class HaDysonCard extends HTMLElement {
       auto: "Auto",
       night: "Nuit",
       airflow: "Flux d'air",
+      direction_heading: "Direction",
+      timer_short: "Minuterie",
       sleep_timer: "Minuterie",
       custom_sleep_timer: "Minuterie personnalisée",
       hours: "Heures",
@@ -1436,6 +1503,221 @@ class HaDysonCard extends HTMLElement {
     `;
   }
 
+  _airQualityHeadline() {
+    const usable = (entityId) => {
+      const state = this._stateObj(entityId)?.state;
+      return entityId && this._hasMeaningfulValue(state) ? state : null;
+    };
+    const categoryEntity = this._derived?.airQualityCategoryEntity || "";
+    const category = usable(categoryEntity);
+    if (category) return { entityId: categoryEntity, label: category, tone: this._qualityTone(category) };
+    const aqEntity = this._airQualityEntity();
+    const value = usable(aqEntity);
+    if (!value) return null;
+    const label = this._qualityLabel(value);
+    return { entityId: aqEntity, label, tone: this._qualityTone(label) };
+  }
+
+  _renderCompactChip(item) {
+    const content = `
+      ${item.icon ? `<ha-icon icon="${this._escapeHtml(item.icon)}"></ha-icon>` : ""}
+      ${item.label ? `<span class="c-chip-label">${this._escapeHtml(item.label)}</span>` : ""}
+      <strong>${this._escapeHtml(item.value)}</strong>
+      ${item.unit ? `<span class="c-chip-unit">${this._escapeHtml(item.unit)}</span>` : ""}
+    `;
+    const className = `c-chip ${item.tone || "neutral"}`;
+    if (!item.entityId) return `<span class="${className}">${content}</span>`;
+    const historyLabel = this._t("view_sensor_history", { sensor: item.label || item.name || "" });
+    return `<a class="${className} history-link" href="${this._escapeHtml(this._historyPath(item.entityId))}" aria-label="${this._escapeHtml(historyLabel)}" title="${this._escapeHtml(historyLabel)}">${content}</a>`;
+  }
+
+  _compactSensorItems(ctx, headline) {
+    const items = [];
+    const reading = (entityId, rawValue) => {
+      const hasValue = this._hasMeaningfulValue(rawValue);
+      return { hasValue, value: hasValue ? String(rawValue) : "—" };
+    };
+    const climateSensor = (entityId, rawValue, icon, name, fallbackUnit) => {
+      if (!entityId && ctx.hideUnsupported) return;
+      const { hasValue, value } = reading(entityId, rawValue);
+      if (!hasValue && ctx.hideEmptySensors) return;
+      items.push({ entityId, icon, name, value, unit: hasValue ? this._unit(entityId, fallbackUnit) : "", tone: "neutral" });
+    };
+    climateSensor(this._temperatureEntity(), ctx.temp, "mdi:thermometer", "Temperature", "°");
+    climateSensor(this._humidityEntity(), ctx.humidity, "mdi:water-percent", "Humidity", "%");
+
+    this._sensorDetailGroups()
+      .flatMap((group) => group.items)
+      .filter((item) => item && !(headline && item.label === "AQI"))
+      .forEach((item) => {
+        const stateObj = this._stateObj(item.entityId);
+        items.push({
+          entityId: item.entityId,
+          label: item.label,
+          value: stateObj?.state ?? item.value,
+          unit: stateObj?.attributes?.unit_of_measurement || "",
+          tone: this._sensorDetailTone(item.label, item.value),
+        });
+      });
+
+    const filterLow = ctx.filterPercent !== null && ctx.filterPercent <= 20;
+    if (ctx.filterPercent !== null && (filterLow || this._config.always_show_filter)) {
+      items.push({
+        entityId: this._filterHistoryEntity(),
+        icon: "mdi:air-filter",
+        name: "Filter life",
+        value: `${ctx.filterPercent}%`,
+        tone: ctx.filterTone === "neutral" ? "neutral" : `filter-${ctx.filterTone}`,
+      });
+    }
+    return items;
+  }
+
+  _renderCompact(ctx) {
+    const headline = this._airQualityHeadline();
+    const header = (ctx.title || headline) ? `
+      <div class="compact-header">
+        ${ctx.title ? `<div class="title">${this._escapeHtml(ctx.title)}</div>` : ""}
+        ${headline ? `
+          <a class="aq-status ${headline.tone} history-link" href="${this._escapeHtml(this._historyPath(headline.entityId))}" title="${this._escapeHtml(this._t("view_sensor_history", { sensor: this._t("air_quality") }))}">
+            <span class="aq-dot" aria-hidden="true"></span>
+            <span>${this._escapeHtml(headline.label)}</span>
+          </a>
+        ` : ""}
+      </div>
+    ` : "";
+
+    const sensorItems = this._compactSensorItems(ctx, headline);
+    const threshold = this._clamp(Math.round(Number(this._config.sensor_more_button_threshold || 4)), 1, 20);
+    const collapsible = sensorItems.length > threshold;
+    const visibleItems = collapsible && !this._sensorDetailsOpen ? sensorItems.slice(0, threshold) : sensorItems;
+    const sensorsHtml = sensorItems.length ? `
+      <div class="compact-sensors">
+        ${visibleItems.map((item) => this._renderCompactChip(item)).join("")}
+        ${collapsible ? `
+          <button class="c-chip c-more" data-sensor-more aria-label="${this._sensorDetailsOpen ? this._t("hide_sensor_details") : this._t("show_more_sensors")}">
+            ${this._sensorDetailsOpen ? `<ha-icon icon="mdi:chevron-up"></ha-icon>` : `+${sensorItems.length - threshold}`}
+          </button>
+        ` : ""}
+      </div>
+    ` : "";
+
+    const timerActive = ctx.activeTimer > 0;
+    const secondary = [];
+    if (ctx.showNightControl) {
+      secondary.push({
+        attrs: `data-control="night"`, icon: "mdi:weather-night", label: this._t("night"),
+        active: ctx.nightActive, disabled: !ctx.nightAvailable,
+      });
+    }
+    if (ctx.showAirflowControl) {
+      secondary.push({
+        attrs: `data-direction-toggle`, icon: ctx.airflowDirection === "forward" ? "mdi:arrow-up-bold" : "mdi:arrow-down-bold",
+        label: ctx.airflowDirection === "forward" ? this._t("forward") : this._t("reverse"),
+        aria: this._t("toggle_airflow_direction"), active: false, disabled: false,
+      });
+    }
+    if (ctx.showSleepTimerControl) {
+      secondary.push({
+        attrs: `data-timer-toggle`, icon: "mdi:timer-outline",
+        label: timerActive ? ctx.timerLabel : this._t("timer_short"), aria: this._t("sleep_timer"),
+        badge: timerActive ? ctx.timerLabel : "",
+        active: timerActive || this._timerMenuOpen, disabled: !ctx.fanAvailable,
+      });
+    }
+    const renderIconButton = (item) => `
+      <button class="c-icon ${item.active ? "active" : ""}" ${item.attrs} aria-label="${this._escapeHtml(item.aria || item.label)}" title="${this._escapeHtml(item.aria || item.label)}" ${item.disabled ? "disabled" : ""}>
+        <ha-icon icon="${item.icon}"></ha-icon>
+        ${item.badge ? `<span class="c-icon-badge">${this._escapeHtml(item.badge)}</span>` : ""}
+      </button>
+    `;
+    const renderPillButton = (item) => `
+      <button class="c-pill ${item.active ? "active" : ""}" ${item.attrs} aria-label="${this._escapeHtml(item.aria || item.label)}" ${item.disabled ? "disabled" : ""}>
+        <ha-icon icon="${item.icon}"></ha-icon>
+        <span>${this._escapeHtml(item.label)}</span>
+      </button>
+    `;
+    const inlineSecondary = secondary.length === 1 ? secondary : [];
+    const togglesHtml = secondary.length > 1 ? `
+      <div class="compact-toggles" style="grid-template-columns: repeat(${secondary.length}, minmax(0, 1fr));">
+        ${secondary.map(renderPillButton).join("")}
+      </div>
+    ` : "";
+
+    const timerMenuHtml = ctx.showSleepTimerControl && (this._timerMenuOpen || this._customTimerOpen) ? `
+      <div class="compact-timer">
+        <div class="c-timer-chips">
+          ${this._renderTimerButton(60, "1h", ctx.activeTimer)}
+          ${this._renderTimerButton(120, "2h", ctx.activeTimer)}
+          ${this._renderTimerButton(180, "3h", ctx.activeTimer)}
+          <button class="timer-chip timer-plus ${this._customTimerOpen ? "active" : ""}" data-timer-custom aria-label="${this._t("custom_sleep_timer")}">
+            <ha-icon icon="mdi:plus"></ha-icon>
+          </button>
+          ${timerActive ? `<button class="timer-chip" data-timer="0">${this._t("timer_off")}</button>` : ""}
+        </div>
+        ${this._customTimerOpen ? `
+          <div class="timer-custom">
+            <input class="timer-custom-input" type="number" min="1" max="9" step="1" inputmode="numeric" placeholder="${this._t("hours")}" />
+            <button class="timer-action" data-timer-set>${this._t("set")}</button>
+            <button class="timer-action" data-timer-cancel>${this._t("cancel")}</button>
+          </div>
+        ` : ""}
+      </div>
+    ` : "";
+
+    const autoSpeedUnknown = ctx.autoActive && !Number.isFinite(Number(ctx.attributes.percentage));
+    const mainHtml = `
+      <div class="compact-main">
+        ${ctx.showAutoControl ? `
+          <button class="c-pill c-auto ${ctx.autoActive ? "active" : ""}" data-control="auto" aria-label="${this._t("auto")}" ${ctx.autoAvailable ? "" : "disabled"}>
+            <ha-icon icon="mdi:fan-auto"></ha-icon>
+            <span>${this._t("auto")}</span>
+          </button>
+        ` : ""}
+        <div class="speed-control c-speed ${!autoSpeedUnknown && ctx.speedPercent >= 50 ? "fill-high" : ""}" style="--speed-fill: ${autoSpeedUnknown ? 0 : ctx.speedPercent}%;">
+          <div class="speed-rail" aria-hidden="true"></div>
+          <input class="speed-slider" type="range" min="0" max="100" step="10" value="${ctx.speedPercent}" aria-label="${this._t("set_airflow_speed")}" ${ctx.speedAvailable ? "" : "disabled"} />
+          <span class="speed-value" aria-hidden="true">${autoSpeedUnknown ? this._t("auto") : `${ctx.speedPercent}%`}</span>
+        </div>
+        ${inlineSecondary.map(renderIconButton).join("")}
+        <button class="c-icon c-power power-button ${ctx.powerState === "On" ? "active" : ""}" aria-label="${ctx.powerState === "On" ? this._t("turn_dyson_off") : this._t("turn_dyson_on")}" ${ctx.fanAvailable ? "" : "disabled"}>
+          <ha-icon icon="mdi:power"></ha-icon>
+        </button>
+      </div>
+    `;
+
+    const directionHtml = ctx.showWheel ? `
+      <button class="c-disclosure ${this._compactDirectionOpen ? "open" : ""}" data-compact-direction aria-expanded="${this._compactDirectionOpen ? "true" : "false"}">
+        <ha-icon icon="mdi:compass-outline"></ha-icon>
+        <span>${this._t("direction_heading")}</span>
+        <strong>${ctx.bounds.center}°${ctx.bounds.width ? ` · ${ctx.bounds.width}°` : ""}</strong>
+        <ha-icon class="c-chevron" icon="${this._compactDirectionOpen ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon>
+      </button>
+      ${this._compactDirectionOpen ? `
+        <div class="wheel-wrap airflow-control-inline compact-wheel">${ctx.wheelStageHtml}</div>
+        ${ctx.showSaveControl ? `
+          <button class="c-pill direction-preset-add-control" data-preset-add aria-label="${this._escapeHtml(this._t("save_current_direction_preset"))}" ${ctx.controlReady ? "" : "disabled"}>
+            <ha-icon icon="mdi:camera-plus-outline"></ha-icon>
+            <span>${this._t("save")}</span>
+          </button>
+        ` : ""}
+        ${ctx.showDirectionPresets ? this._renderDirectionPresets(ctx.direction, ctx.width, ctx.controlReady) : ""}
+      ` : ""}
+    ` : "";
+
+    const body = `
+      <div class="compact">
+        ${sensorsHtml}
+        ${togglesHtml}
+        ${timerMenuHtml}
+        ${ctx.showModeRow ? ctx.modeRowHtml : ""}
+        ${mainHtml}
+        ${directionHtml}
+      </div>
+    `;
+    return { header, body };
+  }
+
   _qualityLabel(airQualityValue) {
     const value = String(airQualityValue || "").trim();
     if (!value || value === "Unavailable") return "Unknown";
@@ -1476,6 +1758,7 @@ class HaDysonCard extends HTMLElement {
     const minutes = Number(attributes.sleep_timer || 0);
     if (!Number.isFinite(minutes) || minutes <= 0) return this._t("timer_off");
     if (minutes % 60 === 0) return `${minutes / 60}h`;
+    if (minutes > 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
     return `${minutes}m`;
   }
 
@@ -2547,6 +2830,7 @@ class HaDysonCard extends HTMLElement {
       }
       this.shadowRoot?.querySelectorAll(".speed-control").forEach((node) => {
         node.style.setProperty("--speed-fill", `${nextSpeed}%`);
+        node.classList.toggle("fill-high", nextSpeed >= 50);
       });
       this.shadowRoot?.querySelectorAll(".speed-value").forEach((node) => {
         node.textContent = `${nextSpeed}%`;
@@ -2555,7 +2839,7 @@ class HaDysonCard extends HTMLElement {
     const speedFromPointer = (event) => {
       const rect = speedControl?.getBoundingClientRect();
       if (!rect?.height || !rect?.width) return this._currentSpeed(attributes);
-      const isInline = speedControl.closest(".airflow-control-inline") !== null;
+      const isInline = speedControl.closest(".airflow-control-inline, .compact-main") !== null;
       const raw = isInline
         ? ((event.clientX - rect.left) / rect.width) * 100
         : 100 - (((event.clientY - rect.top) / rect.height) * 100);
@@ -2749,6 +3033,12 @@ class HaDysonCard extends HTMLElement {
         this._clearPresetDeleteArm();
         await this._setSweepWidth(Number(button.dataset.sweepWidth), attributes);
       });
+    });
+
+    this.shadowRoot?.querySelector("[data-compact-direction]")?.addEventListener("click", () => {
+      this._clearPresetDeleteArm();
+      this._compactDirectionOpen = !this._compactDirectionOpen;
+      this._render();
     });
 
     this.shadowRoot?.querySelector("[data-sensor-more]")?.addEventListener("click", (event) => {
@@ -2948,6 +3238,69 @@ class HaDysonCard extends HTMLElement {
       ? this._sectorPath(160, 160, 128, this._visualAngleFromDevice(bounds.lower), this._visualAngleFromDevice(bounds.upper))
       : "";
 
+    const wheelStageHtml = `
+              <div class="wheel-stage">
+                <button class="wheel-button" aria-label="${this._t("set_dyson_direction")}">
+                  <svg class="wheel" viewBox="0 0 320 320" role="img" aria-hidden="true">
+                    <path class="wheel-bg" d="${travelPath}"></path>
+                    <path class="wheel-ring" d="${travelRingPath}"></path>
+                    <line class="wheel-limit" x1="${lowerLimitInner.x}" y1="${lowerLimitInner.y}" x2="${lowerLimitOuter.x}" y2="${lowerLimitOuter.y}"></line>
+                    <line class="wheel-limit" x1="${upperLimitInner.x}" y1="${upperLimitInner.y}" x2="${upperLimitOuter.x}" y2="${upperLimitOuter.y}"></line>
+                    <path class="wheel-cone" d="${conePath}" style="${bounds.width ? "" : "display:none;"}"></path>
+                    <circle class="wheel-core" cx="160" cy="160" r="48"></circle>
+                    <circle class="wheel-core-inner" cx="160" cy="160" r="36"></circle>
+                    ${this._directionFeedback ? `<circle class="direction-feedback" cx="160" cy="198" r="2.5"></circle>` : ""}
+                  </svg>
+                </button>
+                <svg class="wheel-direction-line-overlay" viewBox="0 0 320 320" aria-hidden="true">
+                  <line class="wheel-direction-center" x1="${centerLineStart.x}" y1="${centerLineStart.y}" x2="${centerLineEnd.x}" y2="${centerLineEnd.y}" style="${bounds.width === 0 ? "" : "display:none;"}"></line>
+                </svg>
+                ${this._renderDirectionPresetMarkers()}
+                <button class="wheel-handle-hit" aria-label="${this._t("drag_set_direction")}"></button>
+                <div class="wheel-center-info">
+                  <div class="sweep-dial sweep-dial-active-${bounds.width}" aria-label="${this._escapeHtml(this._t("sweep_presets"))}">
+                    ${(hideUnsupported && !controlReady) ? "" : presetWidths.map((preset) => this._renderSweepButton(preset, bounds.width, !controlReady)).join("")}
+                    <span class="wheel-direction-value" aria-label="${this._escapeHtml(`${bounds.center}\u00b0 ${this._t("direction")}`)}">${bounds.center}\u00b0</span>
+                  </div>
+                </div>
+                <svg class="wheel-direction-handle-overlay" viewBox="0 0 320 320" aria-hidden="true">
+                  <circle class="wheel-handle" cx="${handle.x}" cy="${handle.y}" r="13"></circle>
+                </svg>
+              </div>
+    `;
+    const modeRowHtml = `
+              <div class="mode-row">
+                ${(!hideUnsupported || heatAvailable) ? `
+                  <button class="mode-icon-button ${heatMode === "heat" ? "active" : ""}" data-hvac-mode="heat" aria-label="${this._t("heat_mode")}" ${heatAvailable ? "" : "disabled"}>
+                    <ha-icon icon="mdi:fire"></ha-icon>
+                  </button>
+                ` : ""}
+                ${(!hideUnsupported || fanOnlyAvailable) ? `
+                  <button class="mode-icon-button ${heatMode === "fan_only" ? "active" : ""}" data-hvac-mode="fan_only" aria-label="${this._t("fan_only_mode")}" ${fanOnlyAvailable ? "" : "disabled"}>
+                    <ha-icon icon="mdi:fan"></ha-icon>
+                  </button>
+                ` : ""}
+                ${(!hideUnsupported || targetTempAvailable) ? `
+                  <div class="target-temp-wrap">
+                    <button class="temp-step-button" data-temp-step="-1" aria-label="${this._escapeHtml(this._t("decrease_target_temperature"))}" ${targetTempAvailable ? "" : "disabled"}>-</button>
+                    <div class="temp-value-wrap">
+                      <input class="target-temp-input" type="number" min="${Number.isFinite(minTemp) ? minTemp : 1}" max="${Number.isFinite(maxTemp) ? maxTemp : 37}" step="${Number.isFinite(targetTempStep) ? targetTempStep : 1}" value="${targetTemperature ?? ""}" aria-label="${this._escapeHtml(this._t("set_target_temperature"))}" ${targetTempAvailable ? "" : "disabled"} />
+                      <span class="target-temp-unit">${this._escapeHtml(tempUnit)}</span>
+                    </div>
+                    <button class="temp-step-button" data-temp-step="1" aria-label="${this._escapeHtml(this._t("increase_target_temperature"))}" ${targetTempAvailable ? "" : "disabled"}>+</button>
+                  </div>
+                ` : ""}
+              </div>
+    `;
+    const compactLayout = this._config.layout === "compact" || (this._config.layout !== "full" && !showWheel);
+    const compact = compactLayout ? this._renderCompact({
+      title, attributes, fanAvailable, powerState, controlReady, hideUnsupported, hideEmptySensors,
+      temp, humidity, filterPercent, filterTone, timerLabel, activeTimer, speedPercent, speedAvailable,
+      autoActive, autoAvailable, showAutoControl, nightActive, nightAvailable, showNightControl,
+      airflowDirection, showAirflowControl, showSleepTimerControl, showModeRow, modeRowHtml,
+      showWheel, wheelStageHtml, showDirectionPresets, showSaveControl, direction, width, bounds,
+    }) : null;
+
     this.shadowRoot.innerHTML = `
       <style>
         :host {
@@ -2960,6 +3313,10 @@ class HaDysonCard extends HTMLElement {
         }
         ha-card {
           container-type: inline-size;
+          /* Two corner styles: boxes follow the theme's card radius, controls are fully rounded. */
+          --dyson-radius: var(--ha-card-border-radius, 12px);
+          --dyson-radius-inner: max(4px, calc(var(--dyson-radius) - 4px));
+          --dyson-radius-nested: max(4px, calc(var(--dyson-radius) - 8px));
           --dyson-panel-bg: color-mix(in srgb, var(--card-background-color, #fff) 94%, #000 6%);
           --dyson-field-bg: color-mix(in srgb, var(--card-background-color, #fff) 84%, transparent);
           --dyson-raised-bg: var(--card-background-color, #fff);
@@ -2976,7 +3333,7 @@ class HaDysonCard extends HTMLElement {
           --dyson-inner-highlight: inset 0 1px 0 color-mix(in srgb, var(--primary-text-color) 5%, transparent);
           padding: 12px;
           margin-block-end: max(12px, env(safe-area-inset-bottom));
-          border-radius: 18px;
+          border-radius: var(--dyson-radius);
           overflow: hidden;
           color: var(--primary-text-color);
         }
@@ -3014,7 +3371,7 @@ class HaDysonCard extends HTMLElement {
           display: grid;
           gap: 8px;
           border: 1px solid var(--dyson-soft-border);
-          border-radius: 18px;
+          border-radius: var(--dyson-radius-inner);
           padding: 8px;
           background: var(--dyson-panel-surface);
         }
@@ -3067,7 +3424,7 @@ class HaDysonCard extends HTMLElement {
           gap: 6px;
           min-width: 0;
           border: 1px solid var(--dyson-soft-border);
-          border-radius: 18px;
+          border-radius: var(--dyson-radius-nested);
           padding: 6px;
           background: color-mix(in srgb, var(--dyson-field-bg) 82%, transparent);
         }
@@ -3148,7 +3505,7 @@ class HaDysonCard extends HTMLElement {
         .target-temp-input {
           min-width: 0;
           border: 1px solid var(--dyson-border);
-          border-radius: 12px;
+          border-radius: 999px;
           background: var(--dyson-raised-bg);
           color: var(--primary-text-color);
           font: inherit;
@@ -3160,7 +3517,7 @@ class HaDysonCard extends HTMLElement {
         }
         .timer-action {
           border: 1px solid var(--dyson-border);
-          border-radius: 12px;
+          border-radius: 999px;
           padding: 8px 10px;
           background: var(--dyson-raised-bg);
           color: var(--primary-text-color);
@@ -3493,7 +3850,7 @@ class HaDysonCard extends HTMLElement {
           width: 100%;
           padding: 10px;
           border: 1px solid var(--dyson-border);
-          border-radius: 14px;
+          border-radius: var(--dyson-radius-nested);
           background: var(--dyson-raised-bg);
           box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
         }
@@ -3676,7 +4033,7 @@ class HaDysonCard extends HTMLElement {
           gap: 8px;
           padding: 10px;
           border: 1px solid var(--dyson-border);
-          border-radius: 16px;
+          border-radius: var(--dyson-radius-inner);
           background: var(--dyson-control-bg);
           box-shadow: var(--dyson-inner-highlight);
         }
@@ -3685,7 +4042,7 @@ class HaDysonCard extends HTMLElement {
           width: 100%;
           margin-top: 2px;
           padding: 7px;
-          border-radius: 12px;
+          border-radius: var(--dyson-radius-inner);
           background: color-mix(in srgb, var(--dyson-control-bg) 76%, transparent);
         }
         .sensor-details-section {
@@ -3726,7 +4083,7 @@ class HaDysonCard extends HTMLElement {
           display: grid;
           gap: 2px;
           padding: 7px 8px;
-          border-radius: 12px;
+          border-radius: var(--dyson-radius-nested);
           background: var(--dyson-raised-bg);
           border: 1px solid var(--dyson-soft-border);
         }
@@ -4041,7 +4398,7 @@ class HaDysonCard extends HTMLElement {
         }
         .debug-panel {
           border: 1px solid var(--dyson-border);
-          border-radius: 12px;
+          border-radius: var(--dyson-radius-inner);
           padding: 10px 12px;
           background: var(--dyson-control-bg);
         }
@@ -4234,7 +4591,7 @@ class HaDysonCard extends HTMLElement {
           margin: 0;
           max-height: 180px;
           overflow: auto;
-          border-radius: 8px;
+          border-radius: var(--dyson-radius-nested);
           padding: 8px;
           background: var(--dyson-inset-bg);
           color: var(--primary-text-color);
@@ -4280,7 +4637,7 @@ class HaDysonCard extends HTMLElement {
           margin-bottom: 10px;
           padding: 9px 11px;
           border: 1px solid color-mix(in srgb, var(--secondary-text-color) 36%, transparent);
-          border-radius: 12px;
+          border-radius: var(--dyson-radius-inner);
           background: color-mix(in srgb, var(--secondary-text-color) 9%, var(--card-background-color));
           color: var(--secondary-text-color);
           font-size: 0.72rem;
@@ -4335,10 +4692,332 @@ class HaDysonCard extends HTMLElement {
             grid-column: 1 / -1;
           }
         }
+
+        .compact-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          min-height: 28px;
+        }
+        .compact-header .title {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .aq-status {
+          --aq-color: var(--secondary-text-color);
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          flex: 0 0 auto;
+          height: 28px;
+          padding: 0 11px;
+          border-radius: 999px;
+          background: color-mix(in srgb, var(--aq-color) 14%, transparent);
+          color: var(--primary-text-color);
+          font-size: 0.78rem;
+          font-weight: 700;
+        }
+        .aq-status.good { --aq-color: var(--success-color, #22c55e); }
+        .aq-status.fair { --aq-color: var(--warning-color, #f59e0b); }
+        .aq-status.poor { --aq-color: var(--error-color, #ef4444); }
+        .aq-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 999px;
+          background: var(--aq-color);
+        }
+        .compact {
+          display: grid;
+          gap: 10px;
+        }
+        .compact-sensors {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .c-chip {
+          --chip-color: var(--primary-text-color);
+          display: inline-flex;
+          align-items: baseline;
+          gap: 4px;
+          height: 28px;
+          padding: 0 10px;
+          border: 0;
+          border-radius: 999px;
+          background: var(--dyson-pill-bg);
+          color: var(--primary-text-color);
+          font: inherit;
+          font-size: 0.76rem;
+          line-height: 28px;
+          white-space: nowrap;
+        }
+        .c-chip ha-icon {
+          --mdc-icon-size: 15px;
+          align-self: center;
+          color: var(--secondary-text-color);
+        }
+        .c-chip strong {
+          font-weight: 700;
+        }
+        .c-chip-label,
+        .c-chip-unit {
+          color: var(--secondary-text-color);
+          font-size: 0.7rem;
+          font-weight: 600;
+        }
+        .c-chip.good,
+        .c-chip.fair,
+        .c-chip.poor,
+        .c-chip.filter-low,
+        .c-chip.filter-due {
+          background: color-mix(in srgb, var(--chip-color) 14%, var(--dyson-pill-bg));
+        }
+        .c-chip.good { --chip-color: var(--success-color, #22c55e); }
+        .c-chip.fair,
+        .c-chip.filter-low { --chip-color: var(--warning-color, #f59e0b); }
+        .c-chip.poor,
+        .c-chip.filter-due { --chip-color: var(--error-color, #ef4444); }
+        .c-chip.filter-low ha-icon,
+        .c-chip.filter-due ha-icon {
+          color: var(--chip-color);
+        }
+        .c-more {
+          align-items: center;
+          cursor: pointer;
+          color: var(--secondary-text-color);
+          font-weight: 700;
+        }
+        .compact-toggles {
+          display: grid;
+          gap: 6px;
+        }
+        .c-pill,
+        .c-icon,
+        .c-disclosure {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          height: 40px;
+          padding: 0 14px;
+          border: 0;
+          border-radius: 999px;
+          background: var(--dyson-pill-bg);
+          color: var(--primary-text-color);
+          font: inherit;
+          font-size: 0.8rem;
+          font-weight: 700;
+          cursor: pointer;
+          min-width: 0;
+          white-space: nowrap;
+        }
+        .c-pill span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .c-pill ha-icon,
+        .c-icon ha-icon,
+        .c-disclosure ha-icon {
+          --mdc-icon-size: 18px;
+          flex: 0 0 auto;
+        }
+        .c-pill.active,
+        .c-icon.active {
+          background: var(--dyson-active-bg);
+          color: var(--primary-color, #03a9f4);
+        }
+        .c-pill.active span {
+          color: var(--primary-text-color);
+        }
+        .c-pill:disabled,
+        .c-icon:disabled {
+          opacity: 0.45;
+          cursor: default;
+        }
+        .c-icon {
+          position: relative;
+          width: 40px;
+          padding: 0;
+          flex: 0 0 auto;
+        }
+        .c-icon-badge {
+          position: absolute;
+          right: -4px;
+          bottom: -4px;
+          padding: 1px 5px;
+          border-radius: 999px;
+          background: var(--primary-color, #03a9f4);
+          color: var(--text-primary-color, #fff);
+          font-size: 0.6rem;
+          line-height: 1.3;
+        }
+        .c-power.active {
+          background: var(--primary-color, #03a9f4);
+          color: var(--text-primary-color, #fff);
+        }
+        .compact-main {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .compact-main .c-auto {
+          flex: 0 0 auto;
+        }
+        .compact .speed-control.c-speed {
+          flex: 1 1 auto;
+          width: auto;
+          min-width: 96px;
+          height: 40px;
+          filter: none;
+        }
+        .compact .c-speed .speed-rail {
+          inset: 0;
+          border-radius: 999px;
+          background:
+            linear-gradient(
+              to right,
+              color-mix(in srgb, var(--primary-color, #03a9f4) 86%, #00bcd4 14%) 0 var(--speed-fill),
+              var(--dyson-pill-bg) var(--speed-fill) 100%
+            );
+          box-shadow: none;
+        }
+        .compact .c-speed .speed-rail::after {
+          left: var(--speed-fill);
+          bottom: 50%;
+          width: 3px;
+          height: 18px;
+          transform: translate(-50%, 50%);
+        }
+        .compact .c-speed .speed-slider {
+          width: 100%;
+          height: 40px;
+          writing-mode: horizontal-tb;
+          direction: ltr;
+        }
+        .compact .c-speed .speed-value {
+          position: absolute;
+          right: 14px;
+          top: 50%;
+          transform: translateY(-50%);
+          z-index: 2;
+          color: var(--primary-text-color);
+          font-size: 0.8rem;
+          font-weight: 700;
+          pointer-events: none;
+        }
+        .compact-timer {
+          display: grid;
+          gap: 6px;
+        }
+        .c-timer-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .compact .mode-row {
+          width: 100%;
+        }
+        .c-disclosure {
+          justify-content: flex-start;
+          width: 100%;
+          background: transparent;
+          border: 1px solid var(--dyson-soft-border);
+        }
+        .c-disclosure strong {
+          margin-left: auto;
+          color: var(--secondary-text-color);
+          font-weight: 700;
+        }
+        .c-disclosure .c-chevron {
+          color: var(--secondary-text-color);
+        }
+        .compact-wheel {
+          --dyson-wheel-offset: 0px;
+        }
+        .compact .direction-preset-add-control {
+          justify-self: center;
+        }
+        .compact .c-speed.fill-high .speed-value {
+          right: auto;
+          left: 14px;
+          color: var(--text-primary-color, #fff);
+        }
+        .compact .timer-chip {
+          height: 32px;
+          min-width: 44px;
+          padding: 0 12px;
+          border: 0;
+          border-radius: 999px;
+          background: var(--dyson-pill-bg);
+          box-shadow: none;
+          font-size: 0.76rem;
+        }
+        .compact .timer-chip.active {
+          background: var(--dyson-active-bg);
+          color: var(--primary-color, #03a9f4);
+        }
+        .compact .mode-row {
+          height: auto;
+          padding: 0;
+          border: 0;
+          background: transparent;
+          box-shadow: none;
+          gap: 6px;
+          justify-content: flex-start;
+        }
+        .compact .mode-icon-button {
+          width: 40px;
+          height: 40px;
+          background: var(--dyson-pill-bg);
+          box-shadow: none;
+        }
+        .compact .mode-icon-button.active {
+          background: var(--dyson-active-bg);
+          color: var(--primary-color, #03a9f4);
+        }
+        .compact .target-temp-wrap {
+          height: 40px;
+          border: 0;
+          background: var(--dyson-pill-bg);
+          box-shadow: none;
+        }
+        @container (max-width: 360px) {
+          .compact-toggles .c-pill {
+            gap: 4px;
+            padding: 0 8px;
+            font-size: 0.74rem;
+          }
+          .compact-main .c-auto span {
+            display: none;
+          }
+          .compact-main .c-auto {
+            width: 40px;
+            padding: 0;
+          }
+        }
+        .compact .timer-custom {
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          align-items: center;
+          gap: 6px;
+        }
+        .compact .timer-custom-input {
+          grid-column: auto;
+        }
+        .compact .timer-custom-input,
+        .compact .timer-action {
+          height: 32px;
+          padding: 0 12px;
+          border: 0;
+          background: var(--dyson-pill-bg);
+          font-size: 0.76rem;
+        }
       </style>
       <ha-card>
         <div class="card ${this._busy ? "busy" : ""} ${fanAvailable ? "" : "unavailable"}">
-          ${title ? `
+          ${compact ? compact.header : title ? `
             <div class="header">
               <div class="title">${this._escapeHtml(title)}</div>
             </div>
@@ -4353,6 +5032,7 @@ class HaDysonCard extends HTMLElement {
             </div>
           `}
 
+          ${compact ? compact.body : `
           <div class="control-panel">
             ${showControlGrid ? `
               <div class="control-grid" style="grid-template-columns: repeat(${controlGridCount}, minmax(0, 1fr));">
@@ -4429,36 +5109,7 @@ class HaDysonCard extends HTMLElement {
               </div>
             ` : ""}
             <div class="wheel-wrap airflow-control-${airflowControlPosition}">
-              ${showWheel ? `
-              <div class="wheel-stage">
-                <button class="wheel-button" aria-label="${this._t("set_dyson_direction")}">
-                  <svg class="wheel" viewBox="0 0 320 320" role="img" aria-hidden="true">
-                    <path class="wheel-bg" d="${travelPath}"></path>
-                    <path class="wheel-ring" d="${travelRingPath}"></path>
-                    <line class="wheel-limit" x1="${lowerLimitInner.x}" y1="${lowerLimitInner.y}" x2="${lowerLimitOuter.x}" y2="${lowerLimitOuter.y}"></line>
-                    <line class="wheel-limit" x1="${upperLimitInner.x}" y1="${upperLimitInner.y}" x2="${upperLimitOuter.x}" y2="${upperLimitOuter.y}"></line>
-                    <path class="wheel-cone" d="${conePath}" style="${bounds.width ? "" : "display:none;"}"></path>
-                    <circle class="wheel-core" cx="160" cy="160" r="48"></circle>
-                    <circle class="wheel-core-inner" cx="160" cy="160" r="36"></circle>
-                    ${this._directionFeedback ? `<circle class="direction-feedback" cx="160" cy="198" r="2.5"></circle>` : ""}
-                  </svg>
-                </button>
-                <svg class="wheel-direction-line-overlay" viewBox="0 0 320 320" aria-hidden="true">
-                  <line class="wheel-direction-center" x1="${centerLineStart.x}" y1="${centerLineStart.y}" x2="${centerLineEnd.x}" y2="${centerLineEnd.y}" style="${bounds.width === 0 ? "" : "display:none;"}"></line>
-                </svg>
-                ${this._renderDirectionPresetMarkers()}
-                <button class="wheel-handle-hit" aria-label="${this._t("drag_set_direction")}"></button>
-                <div class="wheel-center-info">
-                  <div class="sweep-dial sweep-dial-active-${bounds.width}" aria-label="${this._escapeHtml(this._t("sweep_presets"))}">
-                    ${(hideUnsupported && !controlReady) ? "" : presetWidths.map((preset) => this._renderSweepButton(preset, bounds.width, !controlReady)).join("")}
-                    <span class="wheel-direction-value" aria-label="${this._escapeHtml(`${bounds.center}\u00b0 ${this._t("direction")}`)}">${bounds.center}\u00b0</span>
-                  </div>
-                </div>
-                <svg class="wheel-direction-handle-overlay" viewBox="0 0 320 320" aria-hidden="true">
-                  <circle class="wheel-handle" cx="${handle.x}" cy="${handle.y}" r="13"></circle>
-                </svg>
-              </div>
-              ` : ""}
+              ${showWheel ? wheelStageHtml : ""}
               <div class="wheel-speed">
                 <div class="speed-control" style="--speed-fill: ${speedPercent}%;">
                   <div class="speed-rail" aria-hidden="true"></div>
@@ -4471,34 +5122,12 @@ class HaDysonCard extends HTMLElement {
               </div>
             </div>
 
-            ${showModeRow ? `
-              <div class="mode-row">
-                ${(!hideUnsupported || heatAvailable) ? `
-                  <button class="mode-icon-button ${heatMode === "heat" ? "active" : ""}" data-hvac-mode="heat" aria-label="${this._t("heat_mode")}" ${heatAvailable ? "" : "disabled"}>
-                    <ha-icon icon="mdi:fire"></ha-icon>
-                  </button>
-                ` : ""}
-                ${(!hideUnsupported || fanOnlyAvailable) ? `
-                  <button class="mode-icon-button ${heatMode === "fan_only" ? "active" : ""}" data-hvac-mode="fan_only" aria-label="${this._t("fan_only_mode")}" ${fanOnlyAvailable ? "" : "disabled"}>
-                    <ha-icon icon="mdi:fan"></ha-icon>
-                  </button>
-                ` : ""}
-                ${(!hideUnsupported || targetTempAvailable) ? `
-                  <div class="target-temp-wrap">
-                    <button class="temp-step-button" data-temp-step="-1" aria-label="${this._escapeHtml(this._t("decrease_target_temperature"))}" ${targetTempAvailable ? "" : "disabled"}>-</button>
-                    <div class="temp-value-wrap">
-                      <input class="target-temp-input" type="number" min="${Number.isFinite(minTemp) ? minTemp : 1}" max="${Number.isFinite(maxTemp) ? maxTemp : 37}" step="${Number.isFinite(targetTempStep) ? targetTempStep : 1}" value="${targetTemperature ?? ""}" aria-label="${this._escapeHtml(this._t("set_target_temperature"))}" ${targetTempAvailable ? "" : "disabled"} />
-                      <span class="target-temp-unit">${this._escapeHtml(tempUnit)}</span>
-                    </div>
-                    <button class="temp-step-button" data-temp-step="1" aria-label="${this._escapeHtml(this._t("increase_target_temperature"))}" ${targetTempAvailable ? "" : "disabled"}>+</button>
-                  </div>
-                ` : ""}
-              </div>
-            ` : ""}
+            ${showModeRow ? modeRowHtml : ""}
 
           </div>
 
           ${showDirectionPresets ? this._renderDirectionPresets(direction, width, controlReady) : ""}
+          `}
 
           ${controlReady || !fanAvailable ? "" : `<div class="helper">${this._escapeHtml(this._t("resolving_device"))}</div>`}
         </div>

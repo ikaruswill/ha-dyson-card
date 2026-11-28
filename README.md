@@ -50,12 +50,25 @@ The goal is to make the Dyson feel like a polished Home Assistant appliance cont
 
 - Direction wheel with drag-to-aim control
 - Sweep dial presets for direct, 45°, 90°, 180°, and wide sweep
-- With `hide_unsupported: true`, devices that cannot oscillate, such as HushJet purifiers, get the speed slider and power button without the direction wheel, sweep dial or saved directions
+- With `hide_unsupported: true`, devices that cannot oscillate, such as HushJet purifiers, get the [compact layout](#compact-layout) without the direction wheel, sweep dial or saved directions
 - Direction presets with custom name and MDI icon
 - Inline airflow speed control with power button by default
 - Auto mode, night mode, airflow direction, and sleep timer controls
 - Heat, fan-only, and target temperature controls when a climate entity exists
 - Optional left or right placement for the power and airflow speed controls
+
+### Compact Layout
+
+A shorter layout for purifiers and for anyone who doesn't need the wheel on screen all the time. With `layout: auto` (the default) it is used whenever the direction wheel is hidden. Set `layout: compact` to use it on any fan, or `layout: full` to keep the full layout.
+
+- **Header:** the card title, with the air quality as a coloured status pill (the device's air-quality category if it has one, otherwise the AQI)
+- **Sensor pills:** temperature, humidity, PM2.5, PM10, VOC and NO2, in that order. Past `sensor_more_button_threshold` pills, a `+N` pill expands the row. The filter pill appears only when the filter is at 20% or less, unless `always_show_filter: true`
+- **Main row:** Auto, the speed slider and power
+- **Night mode, airflow direction and sleep timer:** one of them fits at the end of the main row; two or more get their own row. The sleep timer button opens the 1h/2h/3h/custom picker and shows the time left while a timer runs
+- **Heat, fan-only and target temperature:** their own row, on devices with a climate entity
+- **Oscillating fans:** a Direction button shows the current centre and sweep width, and opens the wheel, Save and saved directions
+
+`hide_unsupported`, `hide_empty_sensors` and `hide_sleep_timer` work the same way as in the full layout.
 
 ### Live Information
 
@@ -126,10 +139,12 @@ airflow_control_side: inline
 | --- | --- | --- | --- |
 | `entity` | string | required | Dyson `fan.` entity from `hass_dyson`. |
 | `title` | string | empty | Optional card title. Empty titles do not render a header. |
+| `layout` | `auto`, `full`, or `compact` | `auto` | `auto` uses the [compact layout](#compact-layout) when the direction wheel is hidden and the full layout otherwise. |
 | `airflow_control_side` | `inline`, `left`, or `right` | `inline` | Places power and fan speed in a horizontal panel below the wheel, or vertically on its left or right side. |
 | `language` | string | auto | Optional UI language override (`en`, `de`, or `fr`). If omitted, the card follows the Home Assistant/frontend locale. |
 | `hide_unsupported` | boolean | `false` | Hides controls and info chips that are unavailable on the selected device instead of showing them as disabled/empty. This includes the direction wheel, sweep dial and saved directions on devices that cannot oscillate. |
 | `hide_sleep_timer` | boolean | `false` | Hides the sleep timer controls, even on devices that support them. |
+| `always_show_filter` | boolean | `false` | In the compact layout, shows the filter pill even when the filter is above 20%. |
 | `hide_empty_sensors` | boolean | `false` | Hides sensor badges with empty values (`unknown`, `unavailable`, or missing values). |
 | `sensor_more_button_threshold` | number | `4` | Shows the More/Less sensor toggle only when the visible sensor item count is greater than this value. |
 | `sensor_detail_layout` | `inline` or `panel` | `inline` | Forces where sensor details are rendered: inline in the top strip or in the details panel.

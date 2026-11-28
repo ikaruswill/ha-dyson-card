@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- Compact layout (`layout: compact`), used automatically when the direction wheel is hidden. It shows a header with the air-quality status, one row of sensor pills, and Auto, speed and power in a single row. Night mode, airflow direction and the sleep timer become small buttons, and the heat controls get their own row. On oscillating fans the wheel opens from a Direction button.
+- `always_show_filter` option for the compact layout, which otherwise shows the filter only at 20% or less.
+
+### Changed
+
+- Corner radii follow the theme's card radius (`--ha-card-border-radius`). Boxes inside the card step down from it, and controls are fully rounded. Previously the card used five different fixed radii.
+- Sleep timers over an hour show hours and minutes, e.g. `1h 45m` instead of `105m`.
+
+## 0.3.7 - 2026-11-28
+
 ### Fixed
 
 - With `sensor_detail_layout: panel`, an always-open sensor panel (shown when there are too few sensors for a More button) no longer sits beside the badges and overflows the card. It now wraps onto its own row.

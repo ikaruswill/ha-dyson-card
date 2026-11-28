@@ -163,7 +163,7 @@ assert.match(source, /airflow_control_side:\s*"inline"/);
 assert.match(source, /value:\s*"inline"[\s\S]*?label:/);
 assert.match(source, /wheel-wrap airflow-control-\$\{airflowControlPosition\}/);
 assert.match(source, /\.wheel-wrap\.airflow-control-inline \.wheel-speed/);
-assert.match(source, /speedControl\.closest\("\.airflow-control-inline"\)/);
+assert.match(source, /speedControl\.closest\("\.airflow-control-inline, \.compact-main"\)/);
 assert.match(source, /\{ preserveOscillation = false \} = \{\}/);
 assert.match(source, /\{ preserveOscillation: true \}/);
 assert.match(source, /oscillating:\s*previousOscillation/);
@@ -562,7 +562,8 @@ function renderedHtml({ supportedFeatures, derived = {}, config = {} }) {
 }
 
 // HJ10: set speed, preset, turn on/off (57) without OSCILLATE (2).
-const purifierHtml = renderedHtml({ supportedFeatures: 57 });
+// The full layout without a wheel; compact layout is covered below.
+const purifierHtml = renderedHtml({ supportedFeatures: 57, config: { layout: "full" } });
 assert.doesNotMatch(purifierHtml, /class="wheel-stage"/, "no direction wheel without oscillation support");
 assert.doesNotMatch(purifierHtml, /data-sweep-width/, "no sweep presets without oscillation support");
 assert.doesNotMatch(purifierHtml, /data-preset-add/, "no saved-direction control without oscillation support");
@@ -635,5 +636,92 @@ function sensorStripClass(config, sensorDetailsOpen = false) {
 assert.match(sensorStripClass({ sensor_more_button_threshold: 20 }), /\bexpanded\b/, "an always-open sensor panel lets the strip wrap");
 assert.doesNotMatch(sensorStripClass({ sensor_more_button_threshold: 1 }), /\bexpanded\b/, "a collapsed panel keeps the single scrolling row");
 assert.match(sensorStripClass({ sensor_more_button_threshold: 1 }, true), /\bexpanded\b/, "opening the panel with More still wraps");
+
+function renderCard({ config = {}, attributes = {}, derived = {}, states = {}, setup = () => {} }) {
+  const card = new Card();
+  card.setConfig({ entity: "fan.test", ...config });
+  card._derived = { deviceId: "test-device", relatedEntities: Object.keys(states), ...derived };
+  card._hass = {
+    states: {
+      "fan.test": {
+        state: "on",
+        attributes: { supported_features: 57, percentage: 40, percentage_step: 10, preset_mode: "manual", preset_modes: ["auto", "manual"], ...attributes },
+      },
+      ...states,
+    },
+  };
+  setup(card);
+  let html = "";
+  card.shadowRoot = {};
+  Object.defineProperty(card.shadowRoot, "innerHTML", { set(value) { html = value; } });
+  card.offsetHeight = 0;
+  card.style = { minHeight: "" };
+  card._bindControls = () => {};
+  card._render();
+  return html;
+}
+
+const sensorStates = {
+  "sensor.test_pm25": { state: "3", attributes: { friendly_name: "Test PM2.5", unit_of_measurement: "µg/m³" } },
+  "sensor.test_temperature": { state: "23.4", attributes: { friendly_name: "Test Temperature", unit_of_measurement: "°C" } },
+  "sensor.test_hepa_filter_life": { state: "100", attributes: { friendly_name: "Test HEPA Filter Life", unit_of_measurement: "%" } },
+  "sensor.test_air_quality_category": { state: "Good", attributes: { friendly_name: "Test Air Quality Category" } },
+};
+const sensorDerived = {
+  temperatureEntity: "sensor.test_temperature",
+  hepaFilterEntity: "sensor.test_hepa_filter_life",
+  airQualityCategoryEntity: "sensor.test_air_quality_category",
+  nightModeEntity: "switch.test_night_mode",
+};
+
+// Auto layout: compact when the wheel is hidden, full otherwise.
+const compactHtml = renderCard({ config: { hide_unsupported: true, title: "Sandy" }, derived: sensorDerived, states: sensorStates });
+assert.match(compactHtml, /class="compact"/, "hidden wheel selects the compact layout");
+assert.doesNotMatch(compactHtml, /class="wheel-stage"/);
+assert.doesNotMatch(compactHtml, /class="control-panel"/, "compact replaces the full control panel");
+assert.match(compactHtml, /class="compact-main"/);
+assert.match(compactHtml, /data-control="auto"/, "auto sits in the main row");
+assert.match(compactHtml, /class="speed-slider"/);
+assert.match(compactHtml, /power-button/);
+assert.match(compactHtml, /class="aq-status good history-link"/, "air quality category is the headline");
+assert.ok(compactHtml.indexOf("mdi:thermometer") < compactHtml.indexOf(">PM2.5<"), "temperature comes before air-quality details");
+assert.doesNotMatch(compactHtml, /mdi:air-filter"><\/ha-icon>\s*<strong>100%/, "a healthy filter is hidden");
+assert.match(compactHtml, /class="compact-main">[\s\S]*data-control="night"[\s\S]*power-button/, "a single secondary control rides on the main row");
+assert.doesNotMatch(compactHtml, /class="compact-toggles"/);
+assert.match(renderCard({ config: { hide_unsupported: false } }), /class="wheel-stage"/, "a shown wheel keeps the full layout");
+assert.match(renderCard({ config: { hide_unsupported: true, layout: "full" } }), /class="control-panel"/, "layout: full forces the full layout");
+
+// Filter visibility.
+const lowFilterStates = { ...sensorStates, "sensor.test_hepa_filter_life": { state: "12", attributes: { unit_of_measurement: "%" } } };
+assert.match(renderCard({ config: { hide_unsupported: true }, derived: sensorDerived, states: lowFilterStates }), /c-chip filter-low/, "a low filter appears");
+assert.match(renderCard({ config: { hide_unsupported: true, always_show_filter: "true" }, derived: sensorDerived, states: sensorStates }), /mdi:air-filter/, "always_show_filter shows a healthy filter");
+
+// Missing temperature and humidity entities follow hide_unsupported.
+assert.doesNotMatch(renderCard({ config: { hide_unsupported: true } }), /mdi:water-percent/, "no humidity chip without a humidity entity");
+assert.match(renderCard({ config: { hide_unsupported: false, layout: "compact" } }), /mdi:water-percent/, "missing sensors show as empty when hide_unsupported is off");
+
+// Several secondary controls get their own row; hide_sleep_timer still applies.
+const busyHtml = renderCard({
+  config: { hide_unsupported: true },
+  attributes: { supported_features: 61, direction: "forward", sleep_timer: 105 },
+  derived: { ...sensorDerived, sleepTimerEntity: "number.test_sleep_timer" },
+  states: sensorStates,
+});
+assert.match(busyHtml, /class="compact-toggles" style="grid-template-columns: repeat\(3,/, "night, airflow and timer share a toggle row");
+assert.match(busyHtml, /1h 45m/, "a running timer shows hours and minutes");
+const noTimerHtml = renderCard({
+  config: { hide_unsupported: true, hide_sleep_timer: true },
+  attributes: { supported_features: 61 },
+  derived: { ...sensorDerived, sleepTimerEntity: "number.test_sleep_timer" },
+});
+assert.doesNotMatch(noTimerHtml, /data-timer-toggle/, "hide_sleep_timer removes the compact timer");
+
+// Oscillating fans in compact keep the wheel behind a disclosure.
+const oscCompactHtml = renderCard({ config: { layout: "compact" }, attributes: { supported_features: 59 } });
+assert.match(oscCompactHtml, /data-compact-direction/);
+assert.doesNotMatch(oscCompactHtml, /class="wheel-stage"/, "the wheel starts collapsed");
+const oscOpenHtml = renderCard({ config: { layout: "compact" }, attributes: { supported_features: 59 }, setup: (card) => { card._compactDirectionOpen = true; } });
+assert.match(oscOpenHtml, /class="wheel-stage"/, "opening the disclosure shows the wheel");
+assert.match(oscOpenHtml, /data-preset-add/, "saving a direction stays available");
 
 console.log("regressions passed");
