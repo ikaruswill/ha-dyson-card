@@ -528,10 +528,10 @@ for (const width of [0, 90]) {
     "a just-selected sweep takes precedence while HA still reports the previous selection");
 }
 
-function renderedHtml({ supportedFeatures, derived = {} }) {
+function renderedHtml({ supportedFeatures, derived = {}, config = {} }) {
   const card = new Card();
-  card.setConfig({ entity: "fan.test", airflow_control_side: "left" });
-  card._derived = { deviceId: "test-device", ...derived };
+  card.setConfig({ entity: "fan.test", airflow_control_side: "left", hide_unsupported: true, ...config });
+  card._derived = { deviceId: "test-device", nightModeEntity: "switch.test_night_mode", ...derived };
   card._hass = {
     states: {
       "fan.test": {
@@ -581,5 +581,10 @@ assert.match(angleEntityHtml, /class="wheel-stage"/, "same-device oscillation en
 
 const unknownFeaturesHtml = renderedHtml({ supportedFeatures: undefined });
 assert.match(unknownFeaturesHtml, /class="wheel-stage"/, "integrations without supported_features keep the wheel");
+
+const shownUnsupportedHtml = renderedHtml({ supportedFeatures: 57, config: { hide_unsupported: false } });
+assert.match(shownUnsupportedHtml, /class="wheel-stage"/, "the wheel stays when hide_unsupported is off");
+assert.match(shownUnsupportedHtml, /class="wheel-wrap airflow-control-left"/, "side placement applies when the wheel is shown");
+assert.match(shownUnsupportedHtml, /data-preset-add/, "saved directions stay when hide_unsupported is off");
 
 console.log("regressions passed");
