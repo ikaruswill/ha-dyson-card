@@ -7,6 +7,10 @@
 - Compact layout (`layout: compact`), used automatically when the direction wheel is hidden. It shows a header with the air-quality status, one row of sensor pills, and Auto, speed and power in a single row. Night mode, airflow direction and the sleep timer become small buttons, and the heat controls get their own row. On oscillating fans the wheel opens from a Direction button.
 - `always_show_filter` option for the compact layout, which otherwise shows the filter only at 20% or less.
 
+### Removed
+
+- The `hide_unsupported` option. Controls and sensors the device doesn't have are now always hidden. Supported controls stay visible but disabled while the fan is offline or the card is still resolving the device, using the fan's last known capabilities. Existing configs that still set the option keep working; it is ignored.
+
 ### Changed
 
 - Corner radii follow the theme's card radius (`--ha-card-border-radius`). Boxes inside the card step down from it, and controls are fully rounded. Previously the card used five different fixed radii.

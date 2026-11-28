@@ -50,7 +50,8 @@ The goal is to make the Dyson feel like a polished Home Assistant appliance cont
 
 - Direction wheel with drag-to-aim control
 - Sweep dial presets for direct, 45°, 90°, 180°, and wide sweep
-- With `hide_unsupported: true`, devices that cannot oscillate, such as HushJet purifiers, get the [compact layout](#compact-layout) without the direction wheel, sweep dial or saved directions
+- Only controls and sensors the device has are shown: devices that cannot oscillate, such as HushJet purifiers, get the [compact layout](#compact-layout) without the direction wheel, sweep dial or saved directions
+- While the fan is offline or the card is still resolving the device, its supported controls stay in place, disabled
 - Direction presets with custom name and MDI icon
 - Inline airflow speed control with power button by default
 - Auto mode, night mode, airflow direction, and sleep timer controls
@@ -59,7 +60,7 @@ The goal is to make the Dyson feel like a polished Home Assistant appliance cont
 
 ### Compact Layout
 
-A shorter layout for purifiers and for anyone who doesn't need the wheel on screen all the time. With `layout: auto` (the default) it is used whenever the direction wheel is hidden. Set `layout: compact` to use it on any fan, or `layout: full` to keep the full layout.
+A shorter layout for purifiers and for anyone who doesn't need the wheel on screen all the time. With `layout: auto` (the default) it is used for any fan that cannot oscillate. Set `layout: compact` to use it on any fan, or `layout: full` to keep the full layout.
 
 - **Header:** the card title, with the air quality as a coloured status pill (the device's air-quality category if it has one, otherwise the AQI)
 - **Sensor pills:** temperature, humidity, PM2.5, PM10, VOC and NO2, in that order. Past `sensor_more_button_threshold` pills, a `+N` pill expands the row. The filter pill appears only when the filter is at 20% or less, unless `always_show_filter: true`
@@ -68,7 +69,7 @@ A shorter layout for purifiers and for anyone who doesn't need the wheel on scre
 - **Heat, fan-only and target temperature:** their own row, on devices with a climate entity
 - **Oscillating fans:** a Direction button shows the current centre and sweep width, and opens the wheel, Save and saved directions
 
-`hide_unsupported`, `hide_empty_sensors` and `hide_sleep_timer` work the same way as in the full layout.
+`hide_empty_sensors` and `hide_sleep_timer` work the same way as in the full layout.
 
 ### Live Information
 
@@ -139,10 +140,9 @@ airflow_control_side: inline
 | --- | --- | --- | --- |
 | `entity` | string | required | Dyson `fan.` entity from `hass_dyson`. |
 | `title` | string | empty | Optional card title. Empty titles do not render a header. |
-| `layout` | `auto`, `full`, or `compact` | `auto` | `auto` uses the [compact layout](#compact-layout) when the direction wheel is hidden and the full layout otherwise. |
+| `layout` | `auto`, `full`, or `compact` | `auto` | `auto` uses the [compact layout](#compact-layout) for fans that cannot oscillate and the full layout otherwise. |
 | `airflow_control_side` | `inline`, `left`, or `right` | `inline` | Places power and fan speed in a horizontal panel below the wheel, or vertically on its left or right side. |
 | `language` | string | auto | Optional UI language override (`en`, `de`, or `fr`). If omitted, the card follows the Home Assistant/frontend locale. |
-| `hide_unsupported` | boolean | `false` | Hides controls and info chips that are unavailable on the selected device instead of showing them as disabled/empty. This includes the direction wheel, sweep dial and saved directions on devices that cannot oscillate. |
 | `hide_sleep_timer` | boolean | `false` | Hides the sleep timer controls, even on devices that support them. |
 | `always_show_filter` | boolean | `false` | In the compact layout, shows the filter pill even when the filter is above 20%. |
 | `hide_empty_sensors` | boolean | `false` | Hides sensor badges with empty values (`unknown`, `unavailable`, or missing values). |
@@ -157,7 +157,6 @@ entity: fan.purifier_cool_wohnung
 title: Purifier Wohnung
 airflow_control_side: right
 language: de
-hide_unsupported: true
 hide_empty_sensors: true
 sensor_more_button_threshold: 5
 sensor_detail_layout: inline
@@ -279,7 +278,7 @@ The card adapts to the entities exposed by `hass_dyson`; it is not hard-coded to
 
 - Purifier-only models can use fan, speed, direction, sweep, sensor, filter, auto, and night controls when those entities exist.
 - Heater models can also show heat, fan-only, and target temperature controls when a climate entity exists.
-- Models without reverse airflow, heat, sleep timer, or specific air-quality sensors will have those controls hidden or disabled.
+- Models without reverse airflow, heat, sleep timer, or specific air-quality sensors will have those controls hidden.
 
 ## Manual Install
 
@@ -313,11 +312,11 @@ Hard refresh the Home Assistant frontend. If you manually edited the file under 
 
 ### Controls are missing
 
-Check that the missing feature is exposed by `hass_dyson` as an entity or supported fan/climate feature. The card hides or disables controls that cannot be safely mapped.
+Check that the missing feature is exposed by `hass_dyson` as an entity or supported fan/climate feature. The card hides controls the device does not expose, and disables supported controls only while the fan is offline.
 
 ### Direction or sweep behaves differently than expected
 
-With `hide_unsupported: true`, the direction wheel appears only when the fan supports oscillation (the `oscillate` fan feature) or the device has oscillation select or angle entities. Oscillation attributes on the fan alone do not count, because `hass_dyson` reports them on purifiers that cannot oscillate.
+The direction wheel appears only when the fan supports oscillation (the `oscillate` fan feature) or the device has oscillation select or angle entities. Oscillation attributes on the fan alone do not count, because `hass_dyson` reports them on purifiers that cannot oscillate.
 
 Dyson models and `hass_dyson` entity sets vary. The card prefers same-device oscillation select/number entities when available and falls back to `hass_dyson.set_oscillation_angles` for angle commands.
 
