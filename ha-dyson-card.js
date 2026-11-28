@@ -2932,6 +2932,8 @@ class HaDysonCard extends HTMLElement {
     const totalSensorItemCount = primarySensorBadgeCount + sensorDetailItemCount;
     const moreButtonThreshold = this._clamp(Math.round(Number(this._config.sensor_more_button_threshold || 4)), 1, 20);
     const showSensorMoreButton = sensorDetailLayout === "panel" && sensorDetailGroups.length > 0 && totalSensorItemCount > moreButtonThreshold;
+    // Without a More button the panel is always open, so the strip must wrap as if expanded.
+    const sensorDetailsShown = sensorDetailLayout === "panel" && sensorDetailGroups.length > 0 && (this._sensorDetailsOpen || !showSensorMoreButton);
     const showSensorStrip = primarySensorBadgeCount > 0 || sensorDetailItems.length > 0 || sensorDetailGroups.length > 0;
     const showDirectionPresets = showWheel && (!hideUnsupported || controlReady);
     const travelPath = this._sectorPath(160, 160, 128, 5, 355);
@@ -4412,7 +4414,7 @@ class HaDysonCard extends HTMLElement {
 
           <div class="control-shell">
             ${showSensorStrip ? `
-              <div class="wheel-sensor-strip sensor-layout-${sensorDetailLayout} ${this._sensorDetailsOpen ? "expanded" : ""}">
+              <div class="wheel-sensor-strip sensor-layout-${sensorDetailLayout} ${sensorDetailsShown ? "expanded" : ""}">
                 ${showTempBadge ? this._renderSensorHistoryBadge("sensor-temp", "Temperature", this._temperatureEntity(), `<ha-icon icon="mdi:thermometer"></ha-icon>${this._escapeHtml(hasTempValue ? temp : "—")}${hasTempValue ? this._escapeHtml(this._unit(this._temperatureEntity(), "\u00b0")) : ""}`) : ""}
                 ${showHumidityBadge ? this._renderSensorHistoryBadge("sensor-humidity", "Humidity", this._humidityEntity(), `<ha-icon icon="mdi:water-percent"></ha-icon>${this._escapeHtml(hasHumidityValue ? humidity : "—")}${hasHumidityValue ? this._escapeHtml(this._unit(this._humidityEntity(), "%")) : ""}`) : ""}
                 ${showFilterBadge ? this._renderSensorHistoryBadge(`sensor-filter ${filterTone}`, "Filter life", this._filterHistoryEntity(), `<ha-icon icon="mdi:air-filter"></ha-icon>${filterPercent === null ? "—" : `${filterPercent}%`}`) : ""}

@@ -608,4 +608,32 @@ assert.doesNotMatch(hiddenTimerHtml, /class="sleep-timer-control"/, "hide_sleep_
 assert.doesNotMatch(hiddenTimerHtml, /class="timer-flyout"/, "hide_sleep_timer hides the custom timer flyout");
 assert.doesNotMatch(sleepTimerHtml({ hide_sleep_timer: "true" }), /class="sleep-timer-control"/, "editor string values are accepted");
 
+function sensorStripClass(config, sensorDetailsOpen = false) {
+  const card = new Card();
+  card.setConfig({ entity: "fan.test", sensor_detail_layout: "panel", ...config });
+  card._derived = { deviceId: "test-device", relatedEntities: ["sensor.test_pm25", "sensor.test_pm10"] };
+  card._sensorDetailsOpen = sensorDetailsOpen;
+  card._hass = {
+    states: {
+      "fan.test": { state: "on", attributes: { supported_features: 57 } },
+      "sensor.test_pm25": { state: "3", attributes: { friendly_name: "Test PM2.5", unit_of_measurement: "µg/m³" } },
+      "sensor.test_pm10": { state: "4", attributes: { friendly_name: "Test PM10", unit_of_measurement: "µg/m³" } },
+    },
+  };
+  let html = "";
+  card.shadowRoot = {};
+  Object.defineProperty(card.shadowRoot, "innerHTML", { set(value) { html = value; } });
+  card.offsetHeight = 0;
+  card.style = { minHeight: "" };
+  card._bindControls = () => {};
+  card._render();
+  assert.match(html, /class="sensor-details-panel"|class="sensor-more-button/, "the test device has sensor details");
+  return html.match(/class="wheel-sensor-strip ([^"]*)"/)[1];
+}
+
+// Without a More button the panel is always open and must wrap onto its own row.
+assert.match(sensorStripClass({ sensor_more_button_threshold: 20 }), /\bexpanded\b/, "an always-open sensor panel lets the strip wrap");
+assert.doesNotMatch(sensorStripClass({ sensor_more_button_threshold: 1 }), /\bexpanded\b/, "a collapsed panel keeps the single scrolling row");
+assert.match(sensorStripClass({ sensor_more_button_threshold: 1 }, true), /\bexpanded\b/, "opening the panel with More still wraps");
+
 console.log("regressions passed");
