@@ -1184,6 +1184,7 @@ class HaDysonCard extends HTMLElement {
       hide_empty_sensor_badges: "Leere Sensor-Abzeichen ausblenden",
       direction: "Richtung",
       direction_heading: "Richtung",
+      timer_short: "Timer",
       delete_confirm: "LÖSCHEN",
       point_fan: "Lüfter wird ausgerichtet",
       apply_angle: "Winkel wird angewendet",
@@ -1214,6 +1215,7 @@ class HaDysonCard extends HTMLElement {
       night: "Night",
       airflow: "Airflow",
       direction_heading: "Direction",
+      timer_short: "Timer",
       sleep_timer: "Sleep Timer",
       custom_sleep_timer: "Custom sleep timer",
       hours: "Hours",
@@ -1278,6 +1280,7 @@ class HaDysonCard extends HTMLElement {
       night: "Nuit",
       airflow: "Flux d'air",
       direction_heading: "Direction",
+      timer_short: "Minuterie",
       sleep_timer: "Minuterie",
       custom_sleep_timer: "Minuterie personnalisée",
       hours: "Heures",
@@ -1617,7 +1620,7 @@ class HaDysonCard extends HTMLElement {
     if (ctx.showSleepTimerControl) {
       secondary.push({
         attrs: `data-timer-toggle`, icon: "mdi:timer-outline",
-        label: timerActive ? ctx.timerLabel : this._t("sleep_timer"), aria: this._t("sleep_timer"),
+        label: timerActive ? ctx.timerLabel : this._t("timer_short"), aria: this._t("sleep_timer"),
         badge: timerActive ? ctx.timerLabel : "",
         active: timerActive || this._timerMenuOpen, disabled: !ctx.fanAvailable,
       });
