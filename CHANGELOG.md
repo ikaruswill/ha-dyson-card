@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Add a `hide_sleep_timer` option that hides the sleep timer controls, even on devices that support them.
+
 ### Changed
 
 - The direction wheel, sweep dial and saved-direction controls are hidden on devices that cannot oscillate only when `hide_unsupported` is on, like the card's other unsupported controls. With it off, the wheel shows as it did before 0.3.5.

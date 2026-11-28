@@ -587,4 +587,25 @@ assert.match(shownUnsupportedHtml, /class="wheel-stage"/, "the wheel stays when 
 assert.match(shownUnsupportedHtml, /class="wheel-wrap airflow-control-left"/, "side placement applies when the wheel is shown");
 assert.match(shownUnsupportedHtml, /data-preset-add/, "saved directions stay when hide_unsupported is off");
 
+function sleepTimerHtml(config) {
+  const card = new Card();
+  card.setConfig({ entity: "fan.test", ...config });
+  card._derived = { deviceId: "test-device", sleepTimerEntity: "number.test_sleep_timer" };
+  card._hass = { states: { "fan.test": { state: "on", attributes: { supported_features: 57, sleep_timer: 0 } } } };
+  let html = "";
+  card.shadowRoot = {};
+  Object.defineProperty(card.shadowRoot, "innerHTML", { set(value) { html = value; } });
+  card.offsetHeight = 0;
+  card.style = { minHeight: "" };
+  card._bindControls = () => {};
+  card._render();
+  return html;
+}
+
+assert.match(sleepTimerHtml({}), /class="sleep-timer-control"/, "sleep timer shows by default");
+const hiddenTimerHtml = sleepTimerHtml({ hide_sleep_timer: true });
+assert.doesNotMatch(hiddenTimerHtml, /class="sleep-timer-control"/, "hide_sleep_timer hides the timer row");
+assert.doesNotMatch(hiddenTimerHtml, /class="timer-flyout"/, "hide_sleep_timer hides the custom timer flyout");
+assert.doesNotMatch(sleepTimerHtml({ hide_sleep_timer: "true" }), /class="sleep-timer-control"/, "editor string values are accepted");
+
 console.log("regressions passed");
