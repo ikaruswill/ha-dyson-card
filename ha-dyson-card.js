@@ -2855,9 +2855,11 @@ class HaDysonCard extends HTMLElement {
     const airflowDirectionAvailable = fanAvailable && this._supportsFanDirection(attributes);
     const speedAvailable = fanAvailable && this._supportsFanSpeed(attributes);
     const oscillationAvailable = this._supportsOscillation(attributes);
+    // Like other unsupported controls, the wheel is only hidden when hide_unsupported is on.
+    const showWheel = oscillationAvailable || !Boolean(this._config.hide_unsupported);
     const configuredAirflowPosition = String(this._config.airflow_control_side || "inline").toLowerCase();
     // Left and right place the speed control beside the wheel; without a wheel it stays inline.
-    const airflowControlPosition = oscillationAvailable && ["left", "right"].includes(configuredAirflowPosition)
+    const airflowControlPosition = showWheel && ["left", "right"].includes(configuredAirflowPosition)
       ? configuredAirflowPosition
       : "inline";
     const speedOnLeft = airflowControlPosition === "left";
@@ -2877,7 +2879,7 @@ class HaDysonCard extends HTMLElement {
     const heatAvailable = fanAvailable && this._climateEntity() && this._hasHeatMode(heatModes, "heat");
     const fanOnlyAvailable = fanAvailable && this._climateEntity() && this._hasHeatMode(heatModes, "fan_only");
     const targetTempAvailable = fanAvailable && this._climateEntity() && targetTemperature !== null;
-    const showSaveControl = oscillationAvailable && (!hideUnsupported || controlReady);
+    const showSaveControl = showWheel && (!hideUnsupported || controlReady);
     const showAutoControl = !hideUnsupported || autoAvailable;
     const showNightControl = !hideUnsupported || nightAvailable;
     const controlGridCount = [showSaveControl, showAutoControl, showNightControl].filter(Boolean).length;
@@ -2902,7 +2904,7 @@ class HaDysonCard extends HTMLElement {
     const moreButtonThreshold = this._clamp(Math.round(Number(this._config.sensor_more_button_threshold || 4)), 1, 20);
     const showSensorMoreButton = sensorDetailLayout === "panel" && sensorDetailGroups.length > 0 && totalSensorItemCount > moreButtonThreshold;
     const showSensorStrip = primarySensorBadgeCount > 0 || sensorDetailItems.length > 0 || sensorDetailGroups.length > 0;
-    const showDirectionPresets = oscillationAvailable && (!hideUnsupported || controlReady);
+    const showDirectionPresets = showWheel && (!hideUnsupported || controlReady);
     const travelPath = this._sectorPath(160, 160, 128, 5, 355);
     const travelRingPath = this._arcPath(160, 160, 128, 5, 355);
     const lowerLimitInner = this._pointForAngle(160, 160, 54, 5);
@@ -4396,7 +4398,7 @@ class HaDysonCard extends HTMLElement {
               </div>
             ` : ""}
             <div class="wheel-wrap airflow-control-${airflowControlPosition}">
-              ${oscillationAvailable ? `
+              ${showWheel ? `
               <div class="wheel-stage">
                 <button class="wheel-button" aria-label="${this._t("set_dyson_direction")}">
                   <svg class="wheel" viewBox="0 0 320 320" role="img" aria-hidden="true">

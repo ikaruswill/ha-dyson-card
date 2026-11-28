@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- The direction wheel, sweep dial and saved-direction controls are hidden on devices that cannot oscillate only when `hide_unsupported` is on, like the card's other unsupported controls. With it off, the wheel shows as it did before 0.3.5.
+
+## 0.3.5 - 2026-11-28
+
 ### Fixed
 
 - Hide the direction wheel, sweep dial and saved-direction controls on devices that cannot oscillate, such as the HushJet Purifier Compact (HJ10). The card checks the fan's oscillate feature and same-device oscillation entities instead of always drawing the wheel. The speed slider and power button stay, placed inline.

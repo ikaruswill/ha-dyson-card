@@ -50,7 +50,7 @@ The goal is to make the Dyson feel like a polished Home Assistant appliance cont
 
 - Direction wheel with drag-to-aim control
 - Sweep dial presets for direct, 45°, 90°, 180°, and wide sweep
-- Devices that cannot oscillate, such as HushJet purifiers, get the speed slider and power button without the direction wheel, sweep dial or saved directions
+- With `hide_unsupported: true`, devices that cannot oscillate, such as HushJet purifiers, get the speed slider and power button without the direction wheel, sweep dial or saved directions
 - Direction presets with custom name and MDI icon
 - Inline airflow speed control with power button by default
 - Auto mode, night mode, airflow direction, and sleep timer controls
@@ -128,7 +128,7 @@ airflow_control_side: inline
 | `title` | string | empty | Optional card title. Empty titles do not render a header. |
 | `airflow_control_side` | `inline`, `left`, or `right` | `inline` | Places power and fan speed in a horizontal panel below the wheel, or vertically on its left or right side. |
 | `language` | string | auto | Optional UI language override (`en`, `de`, or `fr`). If omitted, the card follows the Home Assistant/frontend locale. |
-| `hide_unsupported` | boolean | `false` | Hides controls and info chips that are unavailable on the selected device instead of showing them as disabled/empty. |
+| `hide_unsupported` | boolean | `false` | Hides controls and info chips that are unavailable on the selected device instead of showing them as disabled/empty. This includes the direction wheel, sweep dial and saved directions on devices that cannot oscillate. |
 | `hide_empty_sensors` | boolean | `false` | Hides sensor badges with empty values (`unknown`, `unavailable`, or missing values). |
 | `sensor_more_button_threshold` | number | `4` | Shows the More/Less sensor toggle only when the visible sensor item count is greater than this value. |
 | `sensor_detail_layout` | `inline` or `panel` | `inline` | Forces where sensor details are rendered: inline in the top strip or in the details panel.
@@ -301,7 +301,7 @@ Check that the missing feature is exposed by `hass_dyson` as an entity or suppor
 
 ### Direction or sweep behaves differently than expected
 
-The direction wheel appears when the fan supports oscillation (the `oscillate` fan feature) or the device has oscillation select or angle entities. Oscillation attributes on the fan alone do not count, because `hass_dyson` reports them on purifiers that cannot oscillate.
+With `hide_unsupported: true`, the direction wheel appears only when the fan supports oscillation (the `oscillate` fan feature) or the device has oscillation select or angle entities. Oscillation attributes on the fan alone do not count, because `hass_dyson` reports them on purifiers that cannot oscillate.
 
 Dyson models and `hass_dyson` entity sets vary. The card prefers same-device oscillation select/number entities when available and falls back to `hass_dyson.set_oscillation_angles` for angle commands.
 
