@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Hide the direction wheel, sweep dial and saved-direction controls on devices that cannot oscillate, such as the HushJet Purifier Compact (HJ10). The card checks the fan's oscillate feature and same-device oscillation entities instead of always drawing the wheel. The speed slider and power button stay, placed inline.
+
 ## 0.3.4 - 2026-11-18
 
 ### Fixed

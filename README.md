@@ -50,6 +50,7 @@ The goal is to make the Dyson feel like a polished Home Assistant appliance cont
 
 - Direction wheel with drag-to-aim control
 - Sweep dial presets for direct, 45°, 90°, 180°, and wide sweep
+- Devices that cannot oscillate, such as HushJet purifiers, get the speed slider and power button without the direction wheel, sweep dial or saved directions
 - Direction presets with custom name and MDI icon
 - Inline airflow speed control with power button by default
 - Auto mode, night mode, airflow direction, and sleep timer controls
@@ -299,6 +300,8 @@ Hard refresh the Home Assistant frontend. If you manually edited the file under 
 Check that the missing feature is exposed by `hass_dyson` as an entity or supported fan/climate feature. The card hides or disables controls that cannot be safely mapped.
 
 ### Direction or sweep behaves differently than expected
+
+The direction wheel appears when the fan supports oscillation (the `oscillate` fan feature) or the device has oscillation select or angle entities. Oscillation attributes on the fan alone do not count, because `hass_dyson` reports them on purifiers that cannot oscillate.
 
 Dyson models and `hass_dyson` entity sets vary. The card prefers same-device oscillation select/number entities when available and falls back to `hass_dyson.set_oscillation_angles` for angle commands.
 
