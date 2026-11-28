@@ -103,6 +103,24 @@ class HaDysonCard extends HTMLElement {
           },
         },
         {
+          name: "hide_sleep_timer",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                {
+                  value: "true",
+                  label: t("An", "On", "Activé"),
+                },
+                {
+                  value: "false",
+                  label: t("Aus", "Off", "Désactivé"),
+                },
+              ],
+            },
+          },
+        },
+        {
           name: "hide_empty_sensors",
           selector: {
             select: {
@@ -165,6 +183,8 @@ class HaDysonCard extends HTMLElement {
               "Hide unsupported controls",
               "Masquer les commandes non prises en charge"
             );
+          case "hide_sleep_timer":
+            return t("Schlaf-Timer ausblenden", "Hide sleep timer", "Masquer la minuterie");
           case "hide_empty_sensors":
             return t("Leere Sensor-Abzeichen ausblenden", "Hide empty sensor badges", "Masquer les badges de capteur vides");
           case "sensor_more_button_threshold":
@@ -194,6 +214,12 @@ class HaDysonCard extends HTMLElement {
               "Wenn aktiv, werden nicht verfügbare Steuerelemente und Info-Chips komplett ausgeblendet.",
               "When enabled, controls and info chips are fully hidden if unavailable on the selected device.",
               "Si activé, les commandes et les puces d'information indisponibles sur l'appareil sélectionné sont entièrement masquées."
+            );
+          case "hide_sleep_timer":
+            return t(
+              "Wenn aktiv, werden die Schlaf-Timer-Steuerelemente ausgeblendet, auch wenn das Gerät sie unterstützt.",
+              "When enabled, the sleep timer controls are hidden even if the device supports them.",
+              "Si activé, les commandes de la minuterie sont masquées même si l'appareil les prend en charge."
             );
           case "hide_empty_sensors":
             return t(
@@ -281,6 +307,7 @@ class HaDysonCard extends HTMLElement {
       throw new Error("Entity is required");
     }
     const hideUnsupported = config.hide_unsupported === true || String(config.hide_unsupported).toLowerCase() === "true";
+    const hideSleepTimer = config.hide_sleep_timer === true || String(config.hide_sleep_timer).toLowerCase() === "true";
     const hideEmptySensors = config.hide_empty_sensors === true || String(config.hide_empty_sensors).toLowerCase() === "true";
     const thresholdValue = Number(config.sensor_more_button_threshold);
     const sensorMoreButtonThreshold = Number.isFinite(thresholdValue) ? this._clamp(Math.round(thresholdValue), 1, 20) : 4;
@@ -289,12 +316,14 @@ class HaDysonCard extends HTMLElement {
       title: "",
       airflow_control_side: "inline",
       hide_unsupported: hideUnsupported,
+      hide_sleep_timer: hideSleepTimer,
       hide_empty_sensors: hideEmptySensors,
       sensor_more_button_threshold: sensorMoreButtonThreshold,
       sensor_detail_layout: "inline",
       ...config,
     };
     this._config.hide_unsupported = hideUnsupported;
+    this._config.hide_sleep_timer = hideSleepTimer;
     this._config.hide_empty_sensors = hideEmptySensors;
     this._config.sensor_more_button_threshold = sensorMoreButtonThreshold;
     this._derived = null;
@@ -2885,7 +2914,7 @@ class HaDysonCard extends HTMLElement {
     const controlGridCount = [showSaveControl, showAutoControl, showNightControl].filter(Boolean).length;
     const showControlGrid = controlGridCount > 0;
     const showAirflowControl = airflowDirectionAvailable;
-    const showSleepTimerControl = !hideUnsupported || sleepTimerAvailable;
+    const showSleepTimerControl = !this._config.hide_sleep_timer && (!hideUnsupported || sleepTimerAvailable);
     const showDirectionRow = showAirflowControl || showSleepTimerControl;
     const showModeRow = (!hideUnsupported) || heatAvailable || fanOnlyAvailable || targetTempAvailable;
     const hideEmptyData = hideEmptySensors;
