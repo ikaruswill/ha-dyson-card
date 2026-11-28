@@ -530,7 +530,7 @@ for (const width of [0, 90]) {
 
 function renderedHtml({ supportedFeatures, derived = {}, config = {} }) {
   const card = new Card();
-  card.setConfig({ entity: "fan.test", airflow_control_side: "left", hide_unsupported: true, ...config });
+  card.setConfig({ entity: "fan.test", airflow_control_side: "left", ...config });
   card._derived = { deviceId: "test-device", nightModeEntity: "switch.test_night_mode", ...derived };
   card._hass = {
     states: {
@@ -583,14 +583,13 @@ assert.match(angleEntityHtml, /class="wheel-stage"/, "same-device oscillation en
 const unknownFeaturesHtml = renderedHtml({ supportedFeatures: undefined });
 assert.match(unknownFeaturesHtml, /class="wheel-stage"/, "integrations without supported_features keep the wheel");
 
-const shownUnsupportedHtml = renderedHtml({ supportedFeatures: 57, config: { hide_unsupported: false } });
-assert.match(shownUnsupportedHtml, /class="wheel-stage"/, "the wheel stays when hide_unsupported is off");
-assert.match(shownUnsupportedHtml, /class="wheel-wrap airflow-control-left"/, "side placement applies when the wheel is shown");
-assert.match(shownUnsupportedHtml, /data-preset-add/, "saved directions stay when hide_unsupported is off");
+// The removed hide_unsupported option no longer brings the wheel back.
+const legacyOptionHtml = renderedHtml({ supportedFeatures: 57, config: { hide_unsupported: false } });
+assert.doesNotMatch(legacyOptionHtml, /class="wheel-stage"/, "a legacy hide_unsupported: false is ignored");
 
 function sleepTimerHtml(config) {
   const card = new Card();
-  card.setConfig({ entity: "fan.test", ...config });
+  card.setConfig({ entity: "fan.test", layout: "full", ...config });
   card._derived = { deviceId: "test-device", sleepTimerEntity: "number.test_sleep_timer" };
   card._hass = { states: { "fan.test": { state: "on", attributes: { supported_features: 57, sleep_timer: 0 } } } };
   let html = "";
@@ -611,7 +610,7 @@ assert.doesNotMatch(sleepTimerHtml({ hide_sleep_timer: "true" }), /class="sleep-
 
 function sensorStripClass(config, sensorDetailsOpen = false) {
   const card = new Card();
-  card.setConfig({ entity: "fan.test", sensor_detail_layout: "panel", ...config });
+  card.setConfig({ entity: "fan.test", layout: "full", sensor_detail_layout: "panel", ...config });
   card._derived = { deviceId: "test-device", relatedEntities: ["sensor.test_pm25", "sensor.test_pm10"] };
   card._sensorDetailsOpen = sensorDetailsOpen;
   card._hass = {
@@ -675,7 +674,7 @@ const sensorDerived = {
 };
 
 // Auto layout: compact when the wheel is hidden, full otherwise.
-const compactHtml = renderCard({ config: { hide_unsupported: true, title: "Sandy" }, derived: sensorDerived, states: sensorStates });
+const compactHtml = renderCard({ config: { title: "Sandy" }, derived: sensorDerived, states: sensorStates });
 assert.match(compactHtml, /class="compact"/, "hidden wheel selects the compact layout");
 assert.doesNotMatch(compactHtml, /class="wheel-stage"/);
 assert.doesNotMatch(compactHtml, /class="control-panel"/, "compact replaces the full control panel");
@@ -688,21 +687,43 @@ assert.ok(compactHtml.indexOf("mdi:thermometer") < compactHtml.indexOf(">PM2.5<"
 assert.doesNotMatch(compactHtml, /mdi:air-filter"><\/ha-icon>\s*<strong>100%/, "a healthy filter is hidden");
 assert.match(compactHtml, /class="compact-main">[\s\S]*data-control="night"[\s\S]*power-button/, "a single secondary control rides on the main row");
 assert.doesNotMatch(compactHtml, /class="compact-toggles"/);
-assert.match(renderCard({ config: { hide_unsupported: false } }), /class="wheel-stage"/, "a shown wheel keeps the full layout");
-assert.match(renderCard({ config: { hide_unsupported: true, layout: "full" } }), /class="control-panel"/, "layout: full forces the full layout");
+assert.match(renderCard({ attributes: { supported_features: 59 } }), /class="wheel-stage"/, "an oscillating fan keeps the full layout");
+assert.match(renderCard({ config: { layout: "full" } }), /class="control-panel"/, "layout: full forces the full layout");
 
 // Filter visibility.
 const lowFilterStates = { ...sensorStates, "sensor.test_hepa_filter_life": { state: "12", attributes: { unit_of_measurement: "%" } } };
-assert.match(renderCard({ config: { hide_unsupported: true }, derived: sensorDerived, states: lowFilterStates }), /c-chip filter-low/, "a low filter appears");
-assert.match(renderCard({ config: { hide_unsupported: true, always_show_filter: "true" }, derived: sensorDerived, states: sensorStates }), /mdi:air-filter/, "always_show_filter shows a healthy filter");
+assert.match(renderCard({ config: {}, derived: sensorDerived, states: lowFilterStates }), /c-chip filter-low/, "a low filter appears");
+assert.match(renderCard({ config: { always_show_filter: "true" }, derived: sensorDerived, states: sensorStates }), /mdi:air-filter/, "always_show_filter shows a healthy filter");
 
-// Missing temperature and humidity entities follow hide_unsupported.
-assert.doesNotMatch(renderCard({ config: { hide_unsupported: true } }), /mdi:water-percent/, "no humidity chip without a humidity entity");
-assert.match(renderCard({ config: { hide_unsupported: false, layout: "compact" } }), /mdi:water-percent/, "missing sensors show as empty when hide_unsupported is off");
+// Missing temperature and humidity entities are never shown.
+assert.doesNotMatch(renderCard({ config: {} }), /mdi:water-percent/, "no humidity chip without a humidity entity");
+assert.doesNotMatch(renderCard({ config: { layout: "full" } }), /class="sensor-humidity/, "the full layout hides missing sensors too");
+assert.match(renderCard({ config: { layout: "full", hide_empty_sensors: false }, derived: { humidityEntity: "sensor.test_humidity" }, states: { "sensor.test_humidity": { state: "unknown", attributes: {} } } }), /class="sensor-humidity/, "an existing sensor with no value still shows unless hide_empty_sensors");
+assert.doesNotMatch(renderCard({ config: { layout: "full" }, attributes: { supported_features: 57 } }), /data-hvac-mode="/, "no heat controls without a climate entity");
+
+// Supported controls stay, disabled, while the fan is offline: capabilities come from the last online render.
+const offlineDerived = { ...sensorDerived, sleepTimerEntity: "number.test_sleep_timer" };
+renderCard({ attributes: { supported_features: 61, direction: "forward" }, derived: offlineDerived, states: sensorStates });
+const offlineHtml = renderCard({
+  derived: offlineDerived,
+  states: sensorStates,
+  setup: (card) => { card._hass.states["fan.test"] = { state: "unavailable", attributes: { friendly_name: "Test" } }; },
+});
+assert.match(offlineHtml, /class="unavailable-banner"/);
+assert.match(offlineHtml, /<button class="c-pill c-auto[^"]*" data-control="auto"[^>]*disabled/, "auto stays visible but disabled offline");
+assert.match(offlineHtml, /data-control="night"[^>]*disabled/, "night stays visible but disabled offline");
+assert.match(offlineHtml, /data-direction-toggle[^>]*disabled/, "airflow direction stays visible but disabled offline");
+assert.match(offlineHtml, /class="speed-slider"[^>]*disabled/, "speed stays visible but disabled offline");
+
+// While the device is still resolving, a supported wheel shows with its controls disabled.
+const loadingHtml = renderCard({ attributes: { supported_features: 59 }, derived: { deviceId: null } });
+assert.match(loadingHtml, /class="wheel-stage"/);
+assert.match(loadingHtml, /data-preset-add[^>]*disabled/, "saving a direction waits for the device");
+assert.match(loadingHtml, /data-sweep-width="90"[^>]*disabled/, "sweep presets show disabled while loading");
 
 // Several secondary controls get their own row; hide_sleep_timer still applies.
 const busyHtml = renderCard({
-  config: { hide_unsupported: true },
+  config: {},
   attributes: { supported_features: 61, direction: "forward", sleep_timer: 105 },
   derived: { ...sensorDerived, sleepTimerEntity: "number.test_sleep_timer" },
   states: sensorStates,
@@ -710,7 +731,7 @@ const busyHtml = renderCard({
 assert.match(busyHtml, /class="compact-toggles" style="grid-template-columns: repeat\(3,/, "night, airflow and timer share a toggle row");
 assert.match(busyHtml, /1h 45m/, "a running timer shows hours and minutes");
 const noTimerHtml = renderCard({
-  config: { hide_unsupported: true, hide_sleep_timer: true },
+  config: { hide_sleep_timer: true },
   attributes: { supported_features: 61 },
   derived: { ...sensorDerived, sleepTimerEntity: "number.test_sleep_timer" },
 });

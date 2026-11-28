@@ -1,5 +1,7 @@
 class HaDysonCard extends HTMLElement {
   static _registryCache = null;
+  // Last known capabilities per fan entity, so an offline or still-loading card keeps its controls (disabled).
+  static _capabilityCache = new Map();
 
   static getStubConfig() {
     return {
@@ -107,24 +109,6 @@ class HaDysonCard extends HTMLElement {
           },
         },
         {
-          name: "hide_unsupported",
-          selector: {
-            select: {
-              mode: "dropdown",
-              options: [
-                {
-                  value: "true",
-                  label: t("An", "On", "Activé"),
-                },
-                {
-                  value: "false",
-                  label: t("Aus", "Off", "Désactivé"),
-                },
-              ],
-            },
-          },
-        },
-        {
           name: "hide_sleep_timer",
           selector: {
             select: {
@@ -221,12 +205,6 @@ class HaDysonCard extends HTMLElement {
               "Power and fan speed position",
               "Position de l'alimentation et de la vitesse"
             );
-          case "hide_unsupported":
-            return t(
-              "Nicht unterstützte Steuerelemente ausblenden",
-              "Hide unsupported controls",
-              "Masquer les commandes non prises en charge"
-            );
           case "hide_sleep_timer":
             return t("Schlaf-Timer ausblenden", "Hide sleep timer", "Masquer la minuterie");
           case "hide_empty_sensors":
@@ -252,12 +230,6 @@ class HaDysonCard extends HTMLElement {
               "Optionale Sprachvorgabe. Automatisch folgt der Home Assistant oder Browser-Sprache.",
               "Optional language override. Auto follows the Home Assistant or browser language.",
               "Choix de langue facultatif. « Automatique » suit la langue de Home Assistant ou du navigateur."
-            );
-          case "hide_unsupported":
-            return t(
-              "Wenn aktiv, werden nicht verfügbare Steuerelemente und Info-Chips komplett ausgeblendet.",
-              "When enabled, controls and info chips are fully hidden if unavailable on the selected device.",
-              "Si activé, les commandes et les puces d'information indisponibles sur l'appareil sélectionné sont entièrement masquées."
             );
           case "layout":
             return t(
@@ -362,7 +334,6 @@ class HaDysonCard extends HTMLElement {
     if (!config?.entity) {
       throw new Error("Entity is required");
     }
-    const hideUnsupported = config.hide_unsupported === true || String(config.hide_unsupported).toLowerCase() === "true";
     const alwaysShowFilter = config.always_show_filter === true || String(config.always_show_filter).toLowerCase() === "true";
     const layout = ["full", "compact"].includes(String(config.layout || "").toLowerCase()) ? String(config.layout).toLowerCase() : "auto";
     const hideSleepTimer = config.hide_sleep_timer === true || String(config.hide_sleep_timer).toLowerCase() === "true";
@@ -373,14 +344,12 @@ class HaDysonCard extends HTMLElement {
     this._config = {
       title: "",
       airflow_control_side: "inline",
-      hide_unsupported: hideUnsupported,
       hide_sleep_timer: hideSleepTimer,
       hide_empty_sensors: hideEmptySensors,
       sensor_more_button_threshold: sensorMoreButtonThreshold,
       sensor_detail_layout: "inline",
       ...config,
     };
-    this._config.hide_unsupported = hideUnsupported;
     this._config.hide_sleep_timer = hideSleepTimer;
     this._config.always_show_filter = alwaysShowFilter;
     this._config.layout = layout;
@@ -1180,7 +1149,6 @@ class HaDysonCard extends HTMLElement {
       heat_mode: "Heizmodus",
       fan_only_mode: "Nur-Lüfter-Modus",
       save_current_direction_preset: "Aktuelles Richtungs-Preset speichern",
-      hide_unsupported_controls: "Nicht unterstützte Steuerelemente ausblenden",
       hide_empty_sensor_badges: "Leere Sensor-Abzeichen ausblenden",
       direction: "Richtung",
       direction_heading: "Richtung",
@@ -1247,7 +1215,6 @@ class HaDysonCard extends HTMLElement {
       heat_mode: "Heat mode",
       fan_only_mode: "Fan only mode",
       save_current_direction_preset: "Save current direction preset",
-      hide_unsupported_controls: "Hide unsupported controls",
       hide_empty_sensor_badges: "Hide empty sensor badges",
       direction: "direction",
       delete_confirm: "DELETE",
@@ -1312,7 +1279,6 @@ class HaDysonCard extends HTMLElement {
       heat_mode: "Mode chauffage",
       fan_only_mode: "Mode ventilation seule",
       save_current_direction_preset: "Enregistrer la direction actuelle comme préréglage",
-      hide_unsupported_controls: "Masquer les commandes non prises en charge",
       hide_empty_sensor_badges: "Masquer les badges de capteur vides",
       direction: "direction",
       delete_confirm: "SUPPRIMER",
@@ -1538,7 +1504,7 @@ class HaDysonCard extends HTMLElement {
       return { hasValue, value: hasValue ? String(rawValue) : "—" };
     };
     const climateSensor = (entityId, rawValue, icon, name, fallbackUnit) => {
-      if (!entityId && ctx.hideUnsupported) return;
+      if (!entityId) return;
       const { hasValue, value } = reading(entityId, rawValue);
       if (!hasValue && ctx.hideEmptySensors) return;
       items.push({ entityId, icon, name, value, unit: hasValue ? this._unit(entityId, fallbackUnit) : "", tone: "neutral" });
@@ -1614,7 +1580,7 @@ class HaDysonCard extends HTMLElement {
       secondary.push({
         attrs: `data-direction-toggle`, icon: ctx.airflowDirection === "forward" ? "mdi:arrow-up-bold" : "mdi:arrow-down-bold",
         label: ctx.airflowDirection === "forward" ? this._t("forward") : this._t("reverse"),
-        aria: this._t("toggle_airflow_direction"), active: false, disabled: false,
+        aria: this._t("toggle_airflow_direction"), active: false, disabled: !ctx.airflowDirectionAvailable,
       });
     }
     if (ctx.showSleepTimerControl) {
@@ -1674,11 +1640,13 @@ class HaDysonCard extends HTMLElement {
             <span>${this._t("auto")}</span>
           </button>
         ` : ""}
+        ${ctx.showSpeedControl ? `
         <div class="speed-control c-speed ${!autoSpeedUnknown && ctx.speedPercent >= 50 ? "fill-high" : ""}" style="--speed-fill: ${autoSpeedUnknown ? 0 : ctx.speedPercent}%;">
           <div class="speed-rail" aria-hidden="true"></div>
           <input class="speed-slider" type="range" min="0" max="100" step="10" value="${ctx.speedPercent}" aria-label="${this._t("set_airflow_speed")}" ${ctx.speedAvailable ? "" : "disabled"} />
           <span class="speed-value" aria-hidden="true">${autoSpeedUnknown ? this._t("auto") : `${ctx.speedPercent}%`}</span>
         </div>
+        ` : ""}
         ${inlineSecondary.map(renderIconButton).join("")}
         <button class="c-icon c-power power-button ${ctx.powerState === "On" ? "active" : ""}" aria-label="${ctx.powerState === "On" ? this._t("turn_dyson_off") : this._t("turn_dyson_on")}" ${ctx.fanAvailable ? "" : "disabled"}>
           <ha-icon icon="mdi:power"></ha-icon>
@@ -1815,6 +1783,38 @@ class HaDysonCard extends HTMLElement {
     }
     // Fallback for integrations that omit supported_features.
     return true;
+  }
+
+  _computeCapabilities(attributes) {
+    const climate = this._climateEntity();
+    const climateAttributes = this._climateAttributes();
+    const heatModes = this._heatModes(climateAttributes);
+    return {
+      speed: this._supportsFanSpeed(attributes),
+      auto: this._supportsAutoMode(attributes),
+      direction: this._supportsFanDirection(attributes),
+      oscillation: this._supportsOscillation(attributes),
+      night: Boolean(this._nightModeEntity()),
+      sleepTimer: Boolean(this._sleepTimerEntity()) || Number.isFinite(Number(attributes.sleep_timer)),
+      heat: Boolean(climate) && this._hasHeatMode(heatModes, "heat"),
+      fanOnly: Boolean(climate) && this._hasHeatMode(heatModes, "fan_only"),
+      targetTemperature: Boolean(climate) && this._targetTemperature(climateAttributes) !== null,
+      temperature: Boolean(this._temperatureEntity()),
+      humidity: Boolean(this._humidityEntity()),
+      filter: this._filterEntities().length > 0,
+    };
+  }
+
+  // What the device can do, which decides whether a control is shown at all. Whether it can be used
+  // right now (online, device resolved) only decides whether it is enabled.
+  _capabilities(attributes, fanAvailable) {
+    const key = this._config.entity;
+    const cached = HaDysonCard._capabilityCache.get(key);
+    // Unavailable entities lose most attributes, and the device's entities are unknown until the registry loads.
+    if (!fanAvailable || !this._derived) return cached || this._computeCapabilities(attributes);
+    const capabilities = this._computeCapabilities(attributes);
+    HaDysonCard._capabilityCache.set(key, capabilities);
+    return capabilities;
   }
 
   _supportsAutoMode(attributes) {
@@ -3149,6 +3149,8 @@ class HaDysonCard extends HTMLElement {
     const title = String(this._config.title || "").trim();
     const attributes = fan.attributes || {};
     const fanAvailable = !["unknown", "unavailable"].includes(String(fan.state || "").toLowerCase());
+    // Unsupported controls are never shown; supported ones are disabled while the fan is offline or loading.
+    const capabilities = this._capabilities(attributes, fanAvailable);
     const powerState = fan.state === "on" ? "On" : "Off";
     const mode = attributes.preset_mode || attributes.mode || "Unknown";
     const climateAttributes = this._climateAttributes();
@@ -3168,14 +3170,13 @@ class HaDysonCard extends HTMLElement {
     const timerLabel = this._timerLabel(attributes);
     const activeTimer = Number(attributes.sleep_timer || 0);
     const autoActive = this._isAutoMode(mode, attributes);
-    const autoAvailable = fanAvailable && this._supportsAutoMode(attributes);
+    const autoAvailable = fanAvailable && capabilities.auto;
     const nightActive = this._nightModeOn(attributes);
     const airflowDirection = this._fanDirection(attributes);
-    const airflowDirectionAvailable = fanAvailable && this._supportsFanDirection(attributes);
-    const speedAvailable = fanAvailable && this._supportsFanSpeed(attributes);
-    const oscillationAvailable = this._supportsOscillation(attributes);
-    // Like other unsupported controls, the wheel is only hidden when hide_unsupported is on.
-    const showWheel = oscillationAvailable || !Boolean(this._config.hide_unsupported);
+    const airflowDirectionAvailable = fanAvailable && capabilities.direction;
+    const showSpeedControl = capabilities.speed;
+    const speedAvailable = fanAvailable && capabilities.speed;
+    const showWheel = capabilities.oscillation;
     const configuredAirflowPosition = String(this._config.airflow_control_side || "inline").toLowerCase();
     // Left and right place the speed control beside the wheel; without a wheel it stays inline.
     const airflowControlPosition = showWheel && ["left", "right"].includes(configuredAirflowPosition)
@@ -3190,29 +3191,27 @@ class HaDysonCard extends HTMLElement {
     const handle = this._pointForAngle(160, 160, 128, visualCenter);
     const presetWidths = [0, 45, 90, 180, 350];
     const controlReady = fanAvailable && Boolean(this._deviceId());
-    const hideUnsupported = Boolean(this._config.hide_unsupported);
     const hideEmptySensors = Boolean(this._config.hide_empty_sensors);
     const sensorDetailLayout = this._sensorDetailLayout();
-    const nightAvailable = fanAvailable && Boolean(this._nightModeEntity());
-    const sleepTimerAvailable = fanAvailable && (Boolean(this._sleepTimerEntity()) || Number.isFinite(Number(attributes.sleep_timer)));
-    const heatAvailable = fanAvailable && this._climateEntity() && this._hasHeatMode(heatModes, "heat");
-    const fanOnlyAvailable = fanAvailable && this._climateEntity() && this._hasHeatMode(heatModes, "fan_only");
-    const targetTempAvailable = fanAvailable && this._climateEntity() && targetTemperature !== null;
-    const showSaveControl = showWheel && (!hideUnsupported || controlReady);
-    const showAutoControl = !hideUnsupported || autoAvailable;
-    const showNightControl = !hideUnsupported || nightAvailable;
+    const nightAvailable = fanAvailable && capabilities.night;
+    const heatAvailable = fanAvailable && capabilities.heat;
+    const fanOnlyAvailable = fanAvailable && capabilities.fanOnly;
+    const targetTempAvailable = fanAvailable && capabilities.targetTemperature;
+    const showSaveControl = showWheel;
+    const showAutoControl = capabilities.auto;
+    const showNightControl = capabilities.night;
     const controlGridCount = [showSaveControl, showAutoControl, showNightControl].filter(Boolean).length;
     const showControlGrid = controlGridCount > 0;
-    const showAirflowControl = airflowDirectionAvailable;
-    const showSleepTimerControl = !this._config.hide_sleep_timer && (!hideUnsupported || sleepTimerAvailable);
+    const showAirflowControl = capabilities.direction;
+    const showSleepTimerControl = !this._config.hide_sleep_timer && capabilities.sleepTimer;
     const showDirectionRow = showAirflowControl || showSleepTimerControl;
-    const showModeRow = (!hideUnsupported) || heatAvailable || fanOnlyAvailable || targetTempAvailable;
+    const showModeRow = capabilities.heat || capabilities.fanOnly || capabilities.targetTemperature;
     const hideEmptyData = hideEmptySensors;
     const hasTempValue = this._hasMeaningfulValue(temp);
     const hasHumidityValue = this._hasMeaningfulValue(humidity);
-    const showTempBadge = hideEmptyData ? hasTempValue : true;
-    const showHumidityBadge = hideEmptyData ? hasHumidityValue : true;
-    const showFilterBadge = hideEmptyData ? filterPercent !== null : true;
+    const showTempBadge = capabilities.temperature && (!hideEmptyData || hasTempValue);
+    const showHumidityBadge = capabilities.humidity && (!hideEmptyData || hasHumidityValue);
+    const showFilterBadge = capabilities.filter && (!hideEmptyData || filterPercent !== null);
     const sensorDetailItems = sensorDetailGroups
       .flatMap((group) => Array.isArray(group.items) ? group.items : [])
       .filter((item) => item && this._hasMeaningfulValue(item.value));
@@ -3225,7 +3224,7 @@ class HaDysonCard extends HTMLElement {
     // Without a More button the panel is always open, so the strip must wrap as if expanded.
     const sensorDetailsShown = sensorDetailLayout === "panel" && sensorDetailGroups.length > 0 && (this._sensorDetailsOpen || !showSensorMoreButton);
     const showSensorStrip = primarySensorBadgeCount > 0 || sensorDetailItems.length > 0 || sensorDetailGroups.length > 0;
-    const showDirectionPresets = showWheel && (!hideUnsupported || controlReady);
+    const showDirectionPresets = showWheel;
     const travelPath = this._sectorPath(160, 160, 128, 5, 355);
     const travelRingPath = this._arcPath(160, 160, 128, 5, 355);
     const lowerLimitInner = this._pointForAngle(160, 160, 54, 5);
@@ -3259,7 +3258,7 @@ class HaDysonCard extends HTMLElement {
                 <button class="wheel-handle-hit" aria-label="${this._t("drag_set_direction")}"></button>
                 <div class="wheel-center-info">
                   <div class="sweep-dial sweep-dial-active-${bounds.width}" aria-label="${this._escapeHtml(this._t("sweep_presets"))}">
-                    ${(hideUnsupported && !controlReady) ? "" : presetWidths.map((preset) => this._renderSweepButton(preset, bounds.width, !controlReady)).join("")}
+                    ${presetWidths.map((preset) => this._renderSweepButton(preset, bounds.width, !controlReady)).join("")}
                     <span class="wheel-direction-value" aria-label="${this._escapeHtml(`${bounds.center}\u00b0 ${this._t("direction")}`)}">${bounds.center}\u00b0</span>
                   </div>
                 </div>
@@ -3270,17 +3269,17 @@ class HaDysonCard extends HTMLElement {
     `;
     const modeRowHtml = `
               <div class="mode-row">
-                ${(!hideUnsupported || heatAvailable) ? `
+                ${capabilities.heat ? `
                   <button class="mode-icon-button ${heatMode === "heat" ? "active" : ""}" data-hvac-mode="heat" aria-label="${this._t("heat_mode")}" ${heatAvailable ? "" : "disabled"}>
                     <ha-icon icon="mdi:fire"></ha-icon>
                   </button>
                 ` : ""}
-                ${(!hideUnsupported || fanOnlyAvailable) ? `
+                ${capabilities.fanOnly ? `
                   <button class="mode-icon-button ${heatMode === "fan_only" ? "active" : ""}" data-hvac-mode="fan_only" aria-label="${this._t("fan_only_mode")}" ${fanOnlyAvailable ? "" : "disabled"}>
                     <ha-icon icon="mdi:fan"></ha-icon>
                   </button>
                 ` : ""}
-                ${(!hideUnsupported || targetTempAvailable) ? `
+                ${capabilities.targetTemperature ? `
                   <div class="target-temp-wrap">
                     <button class="temp-step-button" data-temp-step="-1" aria-label="${this._escapeHtml(this._t("decrease_target_temperature"))}" ${targetTempAvailable ? "" : "disabled"}>-</button>
                     <div class="temp-value-wrap">
@@ -3294,10 +3293,10 @@ class HaDysonCard extends HTMLElement {
     `;
     const compactLayout = this._config.layout === "compact" || (this._config.layout !== "full" && !showWheel);
     const compact = compactLayout ? this._renderCompact({
-      title, attributes, fanAvailable, powerState, controlReady, hideUnsupported, hideEmptySensors,
-      temp, humidity, filterPercent, filterTone, timerLabel, activeTimer, speedPercent, speedAvailable,
+      title, attributes, fanAvailable, powerState, controlReady, capabilities, hideEmptySensors,
+      temp, humidity, filterPercent, filterTone, timerLabel, activeTimer, speedPercent, speedAvailable, showSpeedControl,
       autoActive, autoAvailable, showAutoControl, nightActive, nightAvailable, showNightControl,
-      airflowDirection, showAirflowControl, showSleepTimerControl, showModeRow, modeRowHtml,
+      airflowDirection, airflowDirectionAvailable, showAirflowControl, showSleepTimerControl, showModeRow, modeRowHtml,
       showWheel, wheelStageHtml, showDirectionPresets, showSaveControl, direction, width, bounds,
     }) : null;
 
@@ -5111,11 +5110,13 @@ class HaDysonCard extends HTMLElement {
             <div class="wheel-wrap airflow-control-${airflowControlPosition}">
               ${showWheel ? wheelStageHtml : ""}
               <div class="wheel-speed">
+                ${showSpeedControl ? `
                 <div class="speed-control" style="--speed-fill: ${speedPercent}%;">
                   <div class="speed-rail" aria-hidden="true"></div>
                   <input class="speed-slider" type="range" min="0" max="100" step="10" value="${speedPercent}" aria-label="${this._t("set_airflow_speed")}" ${speedAvailable ? "" : "disabled"} />
                 </div>
                 <span class="speed-value" aria-hidden="true">${speedPercent}%</span>
+                ` : ""}
                 <button class="speed-power-button power-button ${powerState === "On" ? "active" : ""}" aria-label="${powerState === "On" ? this._t("turn_dyson_off") : this._t("turn_dyson_on")}" ${fanAvailable ? "" : "disabled"}>
                   <ha-icon icon="mdi:power"></ha-icon>
                 </button>
