@@ -1483,6 +1483,28 @@ class HaDysonCard extends HTMLElement {
     return attributes.direction !== undefined || attributes.current_direction !== undefined;
   }
 
+  _supportsOscillation(attributes) {
+    // Same-device oscillation controls mean the wheel can aim the fan.
+    const derived = this._derived || {};
+    if (
+      derived.oscillationSelectEntity
+      || derived.oscillationLowEntity
+      || derived.oscillationHighEntity
+      || derived.oscillationCenterEntity
+      || derived.oscillationSpanEntity
+    ) {
+      return true;
+    }
+    const features = Number(attributes.supported_features);
+    if (Number.isFinite(features)) {
+      // FanEntityFeature.OSCILLATE. Oscillation attributes alone are not
+      // trusted: hass_dyson reports them on purifiers that cannot oscillate.
+      return (features & 2) === 2;
+    }
+    // Fallback for integrations that omit supported_features.
+    return true;
+  }
+
   _supportsAutoMode(attributes) {
     const presetModes = attributes.preset_modes || attributes.presetModes || [];
     return (Array.isArray(presetModes) && presetModes.some((preset) => String(preset).toLowerCase() === "auto"))
@@ -2832,8 +2854,10 @@ class HaDysonCard extends HTMLElement {
     const airflowDirection = this._fanDirection(attributes);
     const airflowDirectionAvailable = fanAvailable && this._supportsFanDirection(attributes);
     const speedAvailable = fanAvailable && this._supportsFanSpeed(attributes);
+    const oscillationAvailable = this._supportsOscillation(attributes);
     const configuredAirflowPosition = String(this._config.airflow_control_side || "inline").toLowerCase();
-    const airflowControlPosition = ["left", "right"].includes(configuredAirflowPosition)
+    // Left and right place the speed control beside the wheel; without a wheel it stays inline.
+    const airflowControlPosition = oscillationAvailable && ["left", "right"].includes(configuredAirflowPosition)
       ? configuredAirflowPosition
       : "inline";
     const speedOnLeft = airflowControlPosition === "left";
@@ -2853,10 +2877,11 @@ class HaDysonCard extends HTMLElement {
     const heatAvailable = fanAvailable && this._climateEntity() && this._hasHeatMode(heatModes, "heat");
     const fanOnlyAvailable = fanAvailable && this._climateEntity() && this._hasHeatMode(heatModes, "fan_only");
     const targetTempAvailable = fanAvailable && this._climateEntity() && targetTemperature !== null;
-    const showSaveControl = !hideUnsupported || controlReady;
+    const showSaveControl = oscillationAvailable && (!hideUnsupported || controlReady);
     const showAutoControl = !hideUnsupported || autoAvailable;
     const showNightControl = !hideUnsupported || nightAvailable;
-    const showControlGrid = showSaveControl || showAutoControl || showNightControl;
+    const controlGridCount = [showSaveControl, showAutoControl, showNightControl].filter(Boolean).length;
+    const showControlGrid = controlGridCount > 0;
     const showAirflowControl = airflowDirectionAvailable;
     const showSleepTimerControl = !hideUnsupported || sleepTimerAvailable;
     const showDirectionRow = showAirflowControl || showSleepTimerControl;
@@ -2877,7 +2902,7 @@ class HaDysonCard extends HTMLElement {
     const moreButtonThreshold = this._clamp(Math.round(Number(this._config.sensor_more_button_threshold || 4)), 1, 20);
     const showSensorMoreButton = sensorDetailLayout === "panel" && sensorDetailGroups.length > 0 && totalSensorItemCount > moreButtonThreshold;
     const showSensorStrip = primarySensorBadgeCount > 0 || sensorDetailItems.length > 0 || sensorDetailGroups.length > 0;
-    const showDirectionPresets = !hideUnsupported || controlReady;
+    const showDirectionPresets = oscillationAvailable && (!hideUnsupported || controlReady);
     const travelPath = this._sectorPath(160, 160, 128, 5, 355);
     const travelRingPath = this._arcPath(160, 160, 128, 5, 355);
     const lowerLimitInner = this._pointForAngle(160, 160, 54, 5);
@@ -4297,7 +4322,7 @@ class HaDysonCard extends HTMLElement {
 
           <div class="control-panel">
             ${showControlGrid ? `
-              <div class="control-grid">
+              <div class="control-grid" style="grid-template-columns: repeat(${controlGridCount}, minmax(0, 1fr));">
                 ${showSaveControl ? `
                   <button class="control-pill direction-preset-add-control" data-preset-add aria-label="${this._escapeHtml(this._t("save_current_direction_preset"))}" ${controlReady ? "" : "disabled"}>
                     <ha-icon icon="mdi:camera-plus-outline"></ha-icon>
@@ -4371,6 +4396,7 @@ class HaDysonCard extends HTMLElement {
               </div>
             ` : ""}
             <div class="wheel-wrap airflow-control-${airflowControlPosition}">
+              ${oscillationAvailable ? `
               <div class="wheel-stage">
                 <button class="wheel-button" aria-label="${this._t("set_dyson_direction")}">
                   <svg class="wheel" viewBox="0 0 320 320" role="img" aria-hidden="true">
@@ -4399,6 +4425,7 @@ class HaDysonCard extends HTMLElement {
                   <circle class="wheel-handle" cx="${handle.x}" cy="${handle.y}" r="13"></circle>
                 </svg>
               </div>
+              ` : ""}
               <div class="wheel-speed">
                 <div class="speed-control" style="--speed-fill: ${speedPercent}%;">
                   <div class="speed-rail" aria-hidden="true"></div>

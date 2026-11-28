@@ -528,4 +528,58 @@ for (const width of [0, 90]) {
     "a just-selected sweep takes precedence while HA still reports the previous selection");
 }
 
+function renderedHtml({ supportedFeatures, derived = {} }) {
+  const card = new Card();
+  card.setConfig({ entity: "fan.test", airflow_control_side: "left" });
+  card._derived = { deviceId: "test-device", ...derived };
+  card._hass = {
+    states: {
+      "fan.test": {
+        state: "on",
+        attributes: {
+          supported_features: supportedFeatures,
+          percentage: 30,
+          percentage_step: 10,
+          preset_mode: "manual",
+          preset_modes: ["auto", "manual"],
+          // hass_dyson reports these on an HJ10 purifier, which cannot oscillate.
+          oscillation_enabled: false,
+          oscillation_span: 350,
+          angle_low: 0,
+          angle_high: 350,
+        },
+      },
+    },
+  };
+  let html = "";
+  card.shadowRoot = {};
+  Object.defineProperty(card.shadowRoot, "innerHTML", { set(value) { html = value; } });
+  card.offsetHeight = 0;
+  card.style = { minHeight: "" };
+  card._bindControls = () => {};
+  card._render();
+  return html;
+}
+
+// HJ10: set speed, preset, turn on/off (57) without OSCILLATE (2).
+const purifierHtml = renderedHtml({ supportedFeatures: 57 });
+assert.doesNotMatch(purifierHtml, /class="wheel-stage"/, "no direction wheel without oscillation support");
+assert.doesNotMatch(purifierHtml, /data-sweep-width/, "no sweep presets without oscillation support");
+assert.doesNotMatch(purifierHtml, /data-preset-add/, "no saved-direction control without oscillation support");
+assert.match(purifierHtml, /class="wheel-wrap airflow-control-inline"/, "speed control falls back to inline without a wheel");
+assert.match(purifierHtml, /class="speed-slider"/, "speed slider stays available");
+assert.match(purifierHtml, /class="speed-power-button/, "power button stays available");
+assert.match(purifierHtml, /class="control-grid" style="grid-template-columns: repeat\(2,/, "auto and night fill the control row");
+
+const oscillatingHtml = renderedHtml({ supportedFeatures: 59 });
+assert.match(oscillatingHtml, /class="wheel-stage"/, "OSCILLATE shows the direction wheel");
+assert.match(oscillatingHtml, /class="wheel-wrap airflow-control-left"/, "side placement still applies with a wheel");
+assert.match(oscillatingHtml, /data-preset-add/);
+
+const angleEntityHtml = renderedHtml({ supportedFeatures: 57, derived: { oscillationLowEntity: "number.test_low" } });
+assert.match(angleEntityHtml, /class="wheel-stage"/, "same-device oscillation entities show the direction wheel");
+
+const unknownFeaturesHtml = renderedHtml({ supportedFeatures: undefined });
+assert.match(unknownFeaturesHtml, /class="wheel-stage"/, "integrations without supported_features keep the wheel");
+
 console.log("regressions passed");
