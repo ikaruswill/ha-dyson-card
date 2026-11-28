@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- With `sensor_detail_layout: panel`, an always-open sensor panel (shown when there are too few sensors for a More button) no longer sits beside the badges and overflows the card. It now wraps onto its own row.
+
+## 0.3.6 - 2026-11-28
+
 ### Added
 
 - Add a `hide_sleep_timer` option that hides the sleep timer controls, even on devices that support them.
