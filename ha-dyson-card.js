@@ -3331,7 +3331,6 @@ class HaDysonCard extends HTMLElement {
           --dyson-shadow: 0 4px 12px color-mix(in srgb, #000 16%, transparent);
           --dyson-inner-highlight: inset 0 1px 0 color-mix(in srgb, var(--primary-text-color) 5%, transparent);
           padding: 12px;
-          margin-block-end: max(12px, env(safe-area-inset-bottom));
           border-radius: var(--dyson-radius);
           overflow: hidden;
           color: var(--primary-text-color);

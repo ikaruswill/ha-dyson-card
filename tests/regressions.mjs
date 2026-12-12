@@ -64,7 +64,8 @@ assert.equal(scrollCard.style.minHeight, "607px");
 assert.equal(animationFrames.length, 1);
 animationFrames.shift()();
 assert.equal(scrollCard.style.minHeight, "", "height lock is released on the next frame");
-assert.match(source, /:host\s*\{\s*display:\s*flow-root;/, "the host contains the card's bottom margin");
+assert.match(source, /:host\s*\{\s*display:\s*flow-root;/, "the host contains its card, so the height lock measures all of it");
+assert.doesNotMatch(source, /margin-block-end/, "the card leaves spacing between cards to the dashboard");
 
 const card = new Card();
 card._config = { entity: "fan.purificateur_dyson" };
