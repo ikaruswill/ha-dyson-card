@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- The card no longer adds a 12px bottom margin of its own. It stacked on top of the dashboard's spacing and left a gap below the card in grids and stacks.
+
+## 0.4.0 - 2026-11-28
+
 ### Added
 
 - Compact layout (`layout: compact`), used automatically when the direction wheel is hidden. It shows a header with the air-quality status, one row of sensor pills, and Auto, speed and power in a single row. Night mode, airflow direction and the sleep timer become small buttons, and the heat controls get their own row. On oscillating fans the wheel opens from a Direction button.
